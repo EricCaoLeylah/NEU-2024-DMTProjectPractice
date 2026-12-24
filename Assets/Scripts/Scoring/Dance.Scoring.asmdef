@@ -1,0 +1,16 @@
+{
+  "name": "Dance.Scoring",
+  "rootNamespace": "Dance.Scoring",
+  "references": [
+    "Dance.Contracts"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
