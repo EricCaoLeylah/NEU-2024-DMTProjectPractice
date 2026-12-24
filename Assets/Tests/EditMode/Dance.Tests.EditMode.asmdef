@@ -5,6 +5,7 @@
     "Dance.Contracts",
     "Dance.Input",
     "Dance.Scoring",
+    "Dance.Gameplay",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

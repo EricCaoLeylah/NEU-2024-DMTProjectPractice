@@ -10,13 +10,22 @@ namespace Dance.Gameplay
         private IPoseComparer _comparer;
         private IPoseSource _poseSource;
         private FakePoseSource _fakePoseSource;
-        private PoseFrame _reference;
+        private ReferencePoseTimeline _timeline;
+        private ScoreSession _scoreSession;
         private long _lastScoredFrameCount;
 
         private void Start()
         {
             _comparer = new BoneCosinePoseComparer();
-            _reference = CreateStandingPose(0.0);
+            _scoreSession = new ScoreSession();
+            _timeline = new ReferencePoseTimeline(
+                new[]
+                {
+                    CreateStandingPose(0.0),
+                    CreateStandingPose(500.0),
+                    CreateStandingPose(1000.0)
+                },
+                _comparer);
 
             PoseFrame changedFrame = CreateStandingPose(500.0);
             changedFrame.SetJoint(
@@ -61,12 +70,15 @@ namespace Dance.Gameplay
                 return;
             }
 
-            PoseComparison comparison = _comparer.Compare(current, _reference);
+            PoseMatch match = _timeline.FindBestMatch(current, current.CaptureTimeMs);
+            DanceGrade grade = _scoreSession.Record(
+                match.HasMatch ? match.Comparison : PoseComparison.Invalid);
             Debug.Log(
-                $"[连续假数据] time={current.CaptureTimeMs}ms, " +
-                $"similarity={comparison.Similarity:0.000}, " +
-                $"validWeight={comparison.ValidWeight:0.000}, " +
-                $"coverage={comparison.HasEnoughCoverage}");
+                $"[逐拍假数据] time={current.CaptureTimeMs}ms, " +
+                $"reference={(match.HasMatch ? match.ReferenceTimeMs.ToString("0") : "none")}, " +
+                $"similarity={match.Comparison.Similarity:0.000}, " +
+                $"grade={grade}, combo={_scoreSession.Combo}, " +
+                $"score={_scoreSession.TotalScore}");
         }
 
         private static PoseFrame CreateStandingPose(double captureTimeMs)

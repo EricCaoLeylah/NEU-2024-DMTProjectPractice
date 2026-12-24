@@ -1,0 +1,18 @@
+{
+  "name": "Dance.Gameplay",
+  "rootNamespace": "Dance.Gameplay",
+  "references": [
+    "Dance.Contracts",
+    "Dance.Input",
+    "Dance.Scoring"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
