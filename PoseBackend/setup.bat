@@ -41,28 +41,28 @@ if exist ".venv\Scripts\python.exe" (
     goto CHECK_ENV
 )
 
-echo Searching for Python 3.11...
+echo Searching for Python 3.11 or newer...
 
-py -3.11 -c "import sys" >nul 2>&1
+py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>&1
 
 if not errorlevel 1 (
-    echo [OK] Python 3.11 found.
-    py -3.11 -m venv .venv
+    echo [OK] Compatible Python found via py launcher.
+    py -3 -m venv .venv
     if errorlevel 1 goto ERROR
     goto CHECK_ENV
 )
 
-python -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 11) else 1)" >nul 2>&1
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>&1
 
 if not errorlevel 1 (
-    echo [OK] Python 3.11 found.
+    echo [OK] Compatible Python found via python command.
     python -m venv .venv
     if errorlevel 1 goto ERROR
     goto CHECK_ENV
 )
 
-echo [ERROR] Python 3.11 was not found.
-echo Please install Python 3.11 first.
+echo [ERROR] Python 3.11 or newer was not found.
+echo Please install Python 3.11 or newer first.
 goto ERROR
 
 
@@ -75,10 +75,10 @@ if not exist "%PYTHON_EXE%" (
     goto ERROR
 )
 
-"%PYTHON_EXE%" -c "import sys; print('Python version:', sys.version); sys.exit(0 if sys.version_info[:2] == (3, 11) else 1)"
+"%PYTHON_EXE%" -c "import sys; print('Python version:', sys.version); sys.exit(0 if sys.version_info >= (3, 11) else 1)"
 
 if errorlevel 1 (
-    echo [ERROR] The virtual environment must use Python 3.11.
+    echo [ERROR] The virtual environment must use Python 3.11 or newer.
     goto ERROR
 )
 
