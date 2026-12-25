@@ -31,6 +31,21 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void FindBestMatch_CaptureTimeDiffersFromSongTime_UsesSongTime()
+        {
+            ReferencePoseTimeline timeline = new ReferencePoseTimeline(
+                new[] { CreatePose(500.0) },
+                _comparer);
+            PoseFrame player = CreatePose(90000.0);
+
+            PoseMatch result = timeline.FindBestMatch(player, 500.0);
+
+            Assert.That(result.HasMatch, Is.True);
+            Assert.That(result.ReferenceTimeMs, Is.EqualTo(500.0));
+            Assert.That(player.CaptureTimeMs, Is.EqualTo(90000.0));
+        }
+
+        [Test]
         public void FindBestMatch_NearestPoseIsWrong_ReturnsBestWithinWindow()
         {
             ReferencePoseTimeline timeline = new ReferencePoseTimeline(

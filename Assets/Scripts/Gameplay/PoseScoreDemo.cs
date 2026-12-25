@@ -13,6 +13,7 @@ namespace Dance.Gameplay
         private ReferencePoseTimeline _timeline;
         private ScoreSession _scoreSession;
         private long _lastScoredFrameCount;
+        private double _songTimeMs;
 
         private void Start()
         {
@@ -55,7 +56,9 @@ namespace Dance.Gameplay
                 return;
             }
 
-            _fakePoseSource.Advance(Time.deltaTime * 1000.0);
+            double deltaMs = Time.deltaTime * 1000.0;
+            _songTimeMs += deltaMs;
+            _fakePoseSource.Advance(deltaMs);
 
             if (_fakePoseSource.EmittedFrameCount == _lastScoredFrameCount)
             {
@@ -70,11 +73,11 @@ namespace Dance.Gameplay
                 return;
             }
 
-            PoseMatch match = _timeline.FindBestMatch(current, current.CaptureTimeMs);
+            PoseMatch match = _timeline.FindBestMatch(current, _songTimeMs);
             DanceGrade grade = _scoreSession.Record(
                 match.HasMatch ? match.Comparison : PoseComparison.Invalid);
             Debug.Log(
-                $"[逐拍假数据] time={current.CaptureTimeMs}ms, " +
+                $"[逐拍假数据] songTime={_songTimeMs:0}ms, captureTime={current.CaptureTimeMs:0}ms, " +
                 $"reference={(match.HasMatch ? match.ReferenceTimeMs.ToString("0") : "none")}, " +
                 $"similarity={match.Comparison.Similarity:0.000}, " +
                 $"grade={grade}, combo={_scoreSession.Combo}, " +
