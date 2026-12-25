@@ -14,6 +14,15 @@ namespace Dance.Tests
     public sealed class UdpPoseSourceTests
     {
         [Test]
+        public void Constructor_DefaultPort_MatchesVisionBackend()
+        {
+            using (UdpPoseSource source = new UdpPoseSource())
+            {
+                Assert.That(source.Port, Is.EqualTo(5055));
+            }
+        }
+
+        [Test]
         public void Receive_ValidDatagram_PublishesFrameAndHistory()
         {
             using (UdpPoseSource source = new UdpPoseSource(port: 0, maxRecentFrames: 2))

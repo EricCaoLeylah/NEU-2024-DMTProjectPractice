@@ -20,8 +20,8 @@ namespace Dance.Input
             try
             {
                 JObject root = JObject.Parse(json);
-                JToken timestamp = root["timestamp_ms"];
-                JArray points = root["points"] as JArray;
+                JToken timestamp = root["CaptureTimeMs"] ?? root["timestamp_ms"];
+                JArray points = root["Joints"] as JArray ?? root["points"] as JArray;
 
                 if (timestamp == null || points == null || points.Count != PoseFrame.JointCount)
                 {
@@ -39,23 +39,12 @@ namespace Dance.Input
 
                 for (int i = 0; i < PoseFrame.JointCount; i++)
                 {
-                    JArray point = points[i] as JArray;
-
-                    if (point == null || point.Count != 3)
+                    if (!TryReadJoint(points[i], out PoseJoint joint))
                     {
                         return false;
                     }
 
-                    float x = point[0].Value<float>();
-                    float y = point[1].Value<float>();
-                    float confidence = point[2].Value<float>();
-
-                    if (!IsFinite(x) || !IsFinite(y) || !IsFinite(confidence))
-                    {
-                        return false;
-                    }
-
-                    parsed.SetJoint((JointId)i, new Vector2(x, y), confidence);
+                    parsed.SetJoint((JointId)i, joint.Position, joint.Confidence);
                 }
 
                 frame = parsed;
@@ -81,6 +70,55 @@ namespace Dance.Input
             {
                 return false;
             }
+        }
+
+        private static bool TryReadJoint(JToken token, out PoseJoint joint)
+        {
+            joint = default;
+
+            if (token is JArray point)
+            {
+                return point.Count == 3 &&
+                    TryCreateJoint(point[0], point[1], point[2], out joint);
+            }
+
+            if (token is JObject jointObject &&
+                jointObject["Position"] is JObject position)
+            {
+                return TryCreateJoint(
+                    position["x"],
+                    position["y"],
+                    jointObject["Confidence"],
+                    out joint);
+            }
+
+            return false;
+        }
+
+        private static bool TryCreateJoint(
+            JToken xToken,
+            JToken yToken,
+            JToken confidenceToken,
+            out PoseJoint joint)
+        {
+            joint = default;
+
+            if (xToken == null || yToken == null || confidenceToken == null)
+            {
+                return false;
+            }
+
+            float x = xToken.Value<float>();
+            float y = yToken.Value<float>();
+            float confidence = confidenceToken.Value<float>();
+
+            if (!IsFinite(x) || !IsFinite(y) || !IsFinite(confidence))
+            {
+                return false;
+            }
+
+            joint = new PoseJoint(new Vector2(x, y), confidence);
+            return true;
         }
 
         private static bool IsFinite(double value)

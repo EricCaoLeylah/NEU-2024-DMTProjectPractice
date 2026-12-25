@@ -22,7 +22,7 @@ namespace Dance.Input
         private long _receivedFrameCount;
         private long _invalidPacketCount;
 
-        public UdpPoseSource(int port = 5005, int maxRecentFrames = 120)
+        public UdpPoseSource(int port = 5055, int maxRecentFrames = 120)
         {
             if (port < 0 || port > 65535)
             {
