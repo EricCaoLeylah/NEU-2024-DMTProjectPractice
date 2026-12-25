@@ -1,0 +1,18 @@
+# Python虚拟环境
+.venv/
+
+# Python缓存
+__pycache__/
+*.pyc
+
+# PyCharm配置
+.idea/
+
+# 原始视频及导出视频
+data/videos/
+
+# 动作处理中间数据及调试截图
+data/temp/
+
+# 本地生成的动作文件
+data/charts/
