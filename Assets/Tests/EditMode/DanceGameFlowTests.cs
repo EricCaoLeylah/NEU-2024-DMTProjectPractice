@@ -151,6 +151,20 @@ namespace Dance.Tests
             Assert.That(_flow.Score.JudgedCount, Is.Zero);
         }
 
+        [Test]
+        public void Abort_FromPlaying_ReturnsReadyAndClearsScore()
+        {
+            StartPlaying();
+            _poseSource.Advance(500.0);
+            _flow.JudgeTo(0.0);
+
+            _flow.Abort();
+
+            Assert.That(_flow.State, Is.EqualTo(GameState.Ready));
+            Assert.That(_flow.Score.TotalScore, Is.Zero);
+            Assert.That(_flow.Result, Is.Null);
+        }
+
         private void StartPlaying()
         {
             _flow.StartCountdown();

@@ -155,6 +155,17 @@ namespace Dance.Gameplay
             Completed?.Invoke(Result);
         }
 
+        public void Abort()
+        {
+            Score = new ScoreSession();
+            Result = null;
+            CountdownRemainingMs = 0.0;
+            _nextJudgementMs = 0.0;
+            _lastSongTimeMs = 0.0;
+            _hasJudgedFrame = false;
+            State = GameState.Ready;
+        }
+
         private void JudgeAt(double songTimeMs)
         {
             PoseFrame current = _poseSource.Latest;

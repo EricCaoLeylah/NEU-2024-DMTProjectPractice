@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Dance.Contracts;
+using Dance.Input;
+using Dance.Scoring;
+using UnityEngine;
+
+namespace Dance.Gameplay
+{
+    [RequireComponent(typeof(SongVideoPlayer))]
+    public sealed class DanceGameController : MonoBehaviour
+    {
+        private SongVideoPlayer _songVideoPlayer;
+        private IPoseSource _poseSource;
+        private bool _ownsPoseSource;
+        private string _videoRelativePath;
+
+        public DanceGameFlow CurrentSong { get; private set; }
+
+        public event Action<string> SongPlaybackFailed;
+
+        private SongVideoPlayer Video => _songVideoPlayer != null
+            ? _songVideoPlayer
+            : InitializeVideo();
+
+        private void Awake()
+        {
+            InitializeVideo();
+        }
+
+        public DanceGameFlow StartSong(
+            string songId,
+            string videoRelativePath,
+            IReadOnlyList<PoseFrame> referenceFrames,
+            IPoseSource poseSource = null)
+        {
+            if (string.IsNullOrWhiteSpace(videoRelativePath))
+            {
+                throw new ArgumentException("A video path is required.", nameof(videoRelativePath));
+            }
+
+            if (referenceFrames == null)
+            {
+                throw new ArgumentNullException(nameof(referenceFrames));
+            }
+
+            if (CurrentSong != null &&
+                CurrentSong.State != GameState.Ready &&
+                CurrentSong.State != GameState.Completed)
+            {
+                throw new InvalidOperationException("Stop the current song before starting another one.");
+            }
+
+            if (CurrentSong != null)
+            {
+                StopSong();
+            }
+
+            ReferencePoseTimeline timeline = new ReferencePoseTimeline(
+                referenceFrames,
+                new BoneCosinePoseComparer());
+            SetPoseSource(poseSource);
+            _videoRelativePath = videoRelativePath;
+            CurrentSong = new DanceGameFlow(songId, _poseSource, timeline);
+            CurrentSong.CountdownCompleted += OnCountdownCompleted;
+            CurrentSong.StartCountdown();
+            return CurrentSong;
+        }
+
+        public void Tick(double deltaMs)
+        {
+            if (CurrentSong == null)
+            {
+                return;
+            }
+
+            if (CurrentSong.State == GameState.Countdown)
+            {
+                CurrentSong.AdvanceCountdown(deltaMs);
+            }
+            else if (CurrentSong.State == GameState.Playing)
+            {
+                CurrentSong.JudgeTo(Video.SongTimeMs);
+            }
+        }
+
+        public void StopSong()
+        {
+            if (CurrentSong != null)
+            {
+                CurrentSong.CountdownCompleted -= OnCountdownCompleted;
+                CurrentSong.Abort();
+                CurrentSong = null;
+            }
+
+            if (_songVideoPlayer != null)
+            {
+                _songVideoPlayer.Stop();
+            }
+        }
+
+        private void Update()
+        {
+            Tick(Time.deltaTime * 1000.0);
+        }
+
+        private void OnDestroy()
+        {
+            if (_songVideoPlayer != null)
+            {
+                _songVideoPlayer.Prepared -= OnVideoPrepared;
+                _songVideoPlayer.Completed -= OnVideoCompleted;
+                _songVideoPlayer.PlaybackFailed -= OnVideoPlaybackFailed;
+            }
+
+            StopSong();
+            DisposePoseSource();
+        }
+
+        private SongVideoPlayer InitializeVideo()
+        {
+            if (_songVideoPlayer != null)
+            {
+                return _songVideoPlayer;
+            }
+
+            _songVideoPlayer = GetComponent<SongVideoPlayer>();
+            _songVideoPlayer.Prepared += OnVideoPrepared;
+            _songVideoPlayer.Completed += OnVideoCompleted;
+            _songVideoPlayer.PlaybackFailed += OnVideoPlaybackFailed;
+            return _songVideoPlayer;
+        }
+
+        private void SetPoseSource(IPoseSource poseSource)
+        {
+            if (poseSource != null && !ReferenceEquals(_poseSource, poseSource))
+            {
+                DisposePoseSource();
+                _poseSource = poseSource;
+                _ownsPoseSource = false;
+            }
+
+            if (_poseSource == null)
+            {
+                _poseSource = new UdpPoseSource();
+                _ownsPoseSource = true;
+            }
+
+            if (_poseSource is UdpPoseSource udpPoseSource && !udpPoseSource.IsRunning)
+            {
+                udpPoseSource.Start();
+            }
+        }
+
+        private void DisposePoseSource()
+        {
+            if (_ownsPoseSource && _poseSource is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+
+            _poseSource = null;
+            _ownsPoseSource = false;
+        }
+
+        private void OnCountdownCompleted()
+        {
+            try
+            {
+                Video.PlayFromStreamingAssets(_videoRelativePath);
+            }
+            catch (FileNotFoundException exception)
+            {
+                HandlePlaybackFailure($"{exception.Message} Path: {exception.FileName}");
+            }
+            catch (Exception exception)
+            {
+                HandlePlaybackFailure(exception.Message);
+            }
+        }
+
+        private void OnVideoPrepared()
+        {
+            if (CurrentSong?.State == GameState.WaitingForSong)
+            {
+                CurrentSong.BeginPlaying();
+            }
+        }
+
+        private void OnVideoCompleted()
+        {
+            if (CurrentSong?.State != GameState.Playing)
+            {
+                return;
+            }
+
+            CurrentSong.JudgeTo(Video.SongTimeMs);
+            CurrentSong.Complete();
+        }
+
+        private void OnVideoPlaybackFailed(string message)
+        {
+            HandlePlaybackFailure(message);
+        }
+
+        private void HandlePlaybackFailure(string message)
+        {
+            CurrentSong?.Abort();
+
+            if (_songVideoPlayer != null)
+            {
+                _songVideoPlayer.Stop();
+            }
+
+            SongPlaybackFailed?.Invoke(message);
+        }
+    }
+}
