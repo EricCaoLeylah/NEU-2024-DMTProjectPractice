@@ -181,13 +181,20 @@ namespace Dance.Gameplay
 
             if (_poseSource == null)
             {
-                _poseSource = new UdpPoseSource();
+                UdpPoseSource udpPoseSource = new UdpPoseSource();
+                udpPoseSource.Start();
+                _poseSource = new SmoothedPoseSource(udpPoseSource, ownsSource: true);
                 _ownsPoseSource = true;
             }
 
-            if (_poseSource is UdpPoseSource udpPoseSource && !udpPoseSource.IsRunning)
+            if (_poseSource is UdpPoseSource udp && !udp.IsRunning)
             {
-                udpPoseSource.Start();
+                udp.Start();
+            }
+
+            if (_poseSource is SmoothedPoseSource smoothed)
+            {
+                smoothed.Reset();
             }
         }
 
