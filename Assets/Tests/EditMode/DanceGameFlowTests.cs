@@ -54,6 +54,35 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void TryBeginPlaying_WithoutPose_KeepsWaiting()
+        {
+            _flow.StartCountdown();
+            _flow.AdvanceCountdown(3000.0);
+
+            bool started = _flow.TryBeginPlaying();
+
+            Assert.That(started, Is.False);
+            Assert.That(_flow.State, Is.EqualTo(GameState.WaitingForSong));
+            Assert.That(_flow.Score.JudgedCount, Is.Zero);
+        }
+
+        [Test]
+        public void TryBeginPlaying_AfterFirstPose_StartsPlaying()
+        {
+            int startedCount = 0;
+            _flow.SongStarted += () => startedCount++;
+            _flow.StartCountdown();
+            _flow.AdvanceCountdown(3000.0);
+            _poseSource.Advance(500.0);
+
+            bool started = _flow.TryBeginPlaying();
+
+            Assert.That(started, Is.True);
+            Assert.That(_flow.State, Is.EqualTo(GameState.Playing));
+            Assert.That(startedCount, Is.EqualTo(1));
+        }
+
+        [Test]
         public void JudgeTo_FirstBeat_ReturnsPerfect()
         {
             StartPlaying();

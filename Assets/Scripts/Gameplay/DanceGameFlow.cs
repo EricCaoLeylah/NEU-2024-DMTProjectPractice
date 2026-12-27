@@ -99,6 +99,22 @@ namespace Dance.Gameplay
             CountdownCompleted?.Invoke();
         }
 
+        public bool TryBeginPlaying()
+        {
+            if (State != GameState.WaitingForSong)
+            {
+                throw new InvalidOperationException("The countdown must finish before playing.");
+            }
+
+            if (_poseSource.Latest == null)
+            {
+                return false;
+            }
+
+            BeginPlaying();
+            return true;
+        }
+
         public void BeginPlaying()
         {
             if (State != GameState.WaitingForSong)

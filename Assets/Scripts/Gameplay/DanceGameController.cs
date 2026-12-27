@@ -99,6 +99,12 @@ namespace Dance.Gameplay
             {
                 CurrentSong.AdvanceCountdown(deltaMs);
             }
+            else if (CurrentSong.State == GameState.WaitingForSong &&
+                     Video.IsPrepared &&
+                     CurrentSong.TryBeginPlaying())
+            {
+                Video.Play();
+            }
             else if (CurrentSong.State == GameState.Playing)
             {
                 CurrentSong.JudgeTo(Video.SongTimeMs);
@@ -239,9 +245,10 @@ namespace Dance.Gameplay
 
         private void OnVideoPrepared()
         {
-            if (CurrentSong?.State == GameState.WaitingForSong)
+            if (CurrentSong?.State == GameState.WaitingForSong &&
+                !CurrentSong.TryBeginPlaying())
             {
-                CurrentSong.BeginPlaying();
+                Video.Pause();
             }
         }
 
