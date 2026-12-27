@@ -4,6 +4,7 @@ using System.Reflection;
 using Dance.Contracts;
 using Dance.Gameplay;
 using Dance.Input;
+using Dance.Scoring;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -145,6 +146,68 @@ namespace Dance.Tests
 
             Assert.That(error, Is.Not.Null.And.Contains(_backendLauncher.BackendDirectory));
             Assert.That(_controller.CurrentSong, Is.Null);
+        }
+
+        [Test]
+        public void StartSong_ExistingLeaderboard_LoadsScores()
+        {
+            string songId = "controller_" + Guid.NewGuid().ToString("N");
+            LocalLeaderboard leaderboard = new LocalLeaderboard(songId);
+            leaderboard.Submit(new SongResult
+            {
+                SongId = songId,
+                TotalScore = 3200,
+                CompletedAtUtcTicks = 100
+            });
+
+            try
+            {
+                DanceGameFlow flow = _controller.StartSong(
+                    songId,
+                    "Songs/missing.mp4",
+                    _referenceFrames,
+                    _poseSource);
+
+                Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
+                Assert.That(_controller.LastResult, Is.Null);
+                Assert.That(_controller.Leaderboard.Count, Is.EqualTo(1));
+                Assert.That(_controller.Leaderboard[0].TotalScore, Is.EqualTo(3200));
+            }
+            finally
+            {
+                leaderboard.Clear();
+            }
+        }
+
+        [Test]
+        public void Complete_CurrentSong_SavesResultAndRaisesEvent()
+        {
+            string songId = "controller_" + Guid.NewGuid().ToString("N");
+            LocalLeaderboard leaderboard = new LocalLeaderboard(songId);
+            DanceGameFlow flow = _controller.StartSong(
+                songId,
+                "Songs/missing.mp4",
+                _referenceFrames,
+                _poseSource);
+            SongResult eventResult = null;
+            _controller.SongCompleted += result => eventResult = result;
+            typeof(DanceGameFlow)
+                .GetField("<State>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(flow, GameState.Playing);
+
+            try
+            {
+                flow.Complete();
+
+                Assert.That(eventResult, Is.SameAs(flow.Result));
+                Assert.That(_controller.LastResult, Is.SameAs(flow.Result));
+                Assert.That(_controller.Leaderboard.Count, Is.EqualTo(1));
+                Assert.That(_controller.LoadLeaderboard(songId)[0].SongId, Is.EqualTo(songId));
+            }
+            finally
+            {
+                leaderboard.Clear();
+            }
         }
 
         private static string CreateSleepingBackend()

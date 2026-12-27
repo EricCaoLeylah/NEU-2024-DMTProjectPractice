@@ -19,9 +19,12 @@ namespace Dance.Gameplay
         private string _videoRelativePath;
 
         public DanceGameFlow CurrentSong { get; private set; }
+        public SongResult LastResult { get; private set; }
+        public IReadOnlyList<SongResult> Leaderboard { get; private set; } = new SongResult[0];
 
         public event Action<string> SongPlaybackFailed;
         public event Action<string> BackendStartupFailed;
+        public event Action<SongResult> SongCompleted;
 
         private SongVideoPlayer Video => _songVideoPlayer != null
             ? _songVideoPlayer
@@ -73,8 +76,16 @@ namespace Dance.Gameplay
             _videoRelativePath = videoRelativePath;
             CurrentSong = new DanceGameFlow(songId, _poseSource, timeline);
             CurrentSong.CountdownCompleted += OnCountdownCompleted;
+            CurrentSong.Completed += OnSongCompleted;
+            LastResult = null;
+            Leaderboard = LoadLeaderboard(songId);
             CurrentSong.StartCountdown();
             return CurrentSong;
+        }
+
+        public IReadOnlyList<SongResult> LoadLeaderboard(string songId)
+        {
+            return new LocalLeaderboard(songId).Load();
         }
 
         public void Tick(double deltaMs)
@@ -99,6 +110,7 @@ namespace Dance.Gameplay
             if (CurrentSong != null)
             {
                 CurrentSong.CountdownCompleted -= OnCountdownCompleted;
+                CurrentSong.Completed -= OnSongCompleted;
                 CurrentSong.Abort();
                 CurrentSong = null;
             }
@@ -242,6 +254,13 @@ namespace Dance.Gameplay
 
             CurrentSong.JudgeTo(Video.SongTimeMs);
             CurrentSong.Complete();
+        }
+
+        private void OnSongCompleted(SongResult result)
+        {
+            LastResult = result;
+            Leaderboard = new LocalLeaderboard(result.SongId).Submit(result);
+            SongCompleted?.Invoke(result);
         }
 
         private void OnVideoPlaybackFailed(string message)
