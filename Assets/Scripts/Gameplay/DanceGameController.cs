@@ -9,9 +9,11 @@ using UnityEngine;
 namespace Dance.Gameplay
 {
     [RequireComponent(typeof(SongVideoPlayer))]
+    [RequireComponent(typeof(VisionBackendLauncher))]
     public sealed class DanceGameController : MonoBehaviour
     {
         private SongVideoPlayer _songVideoPlayer;
+        private VisionBackendLauncher _backendLauncher;
         private IPoseSource _poseSource;
         private bool _ownsPoseSource;
         private string _videoRelativePath;
@@ -19,6 +21,7 @@ namespace Dance.Gameplay
         public DanceGameFlow CurrentSong { get; private set; }
 
         public event Action<string> SongPlaybackFailed;
+        public event Action<string> BackendStartupFailed;
 
         private SongVideoPlayer Video => _songVideoPlayer != null
             ? _songVideoPlayer
@@ -60,6 +63,12 @@ namespace Dance.Gameplay
             ReferencePoseTimeline timeline = new ReferencePoseTimeline(
                 referenceFrames,
                 new BoneCosinePoseComparer());
+
+            if (poseSource == null)
+            {
+                StartBackend();
+            }
+
             SetPoseSource(poseSource);
             _videoRelativePath = videoRelativePath;
             CurrentSong = new DanceGameFlow(songId, _poseSource, timeline);
@@ -130,6 +139,35 @@ namespace Dance.Gameplay
             _songVideoPlayer.Completed += OnVideoCompleted;
             _songVideoPlayer.PlaybackFailed += OnVideoPlaybackFailed;
             return _songVideoPlayer;
+        }
+
+        private void StartBackend()
+        {
+            if (_backendLauncher == null)
+            {
+                _backendLauncher = GetComponent<VisionBackendLauncher>();
+            }
+
+            if (_backendLauncher == null)
+            {
+                throw new InvalidOperationException(
+                    "A VisionBackendLauncher component is required to start the default pose source.");
+            }
+
+            if (_backendLauncher.IsRunning)
+            {
+                return;
+            }
+
+            try
+            {
+                _backendLauncher.StartBackend();
+            }
+            catch (Exception exception)
+            {
+                BackendStartupFailed?.Invoke(exception.Message);
+                throw;
+            }
         }
 
         private void SetPoseSource(IPoseSource poseSource)

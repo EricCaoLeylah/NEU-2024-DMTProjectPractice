@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Reflection;
 using Dance.Contracts;
 using Dance.Gameplay;
 using Dance.Input;
@@ -11,6 +13,7 @@ namespace Dance.Tests
     {
         private GameObject _gameObject;
         private DanceGameController _controller;
+        private VisionBackendLauncher _backendLauncher;
         private FakePoseSource _poseSource;
         private PoseFrame[] _referenceFrames;
 
@@ -20,6 +23,8 @@ namespace Dance.Tests
             _gameObject = new GameObject("DanceGameControllerTests");
             _gameObject.AddComponent<SongVideoPlayer>();
             _controller = _gameObject.AddComponent<DanceGameController>();
+            _backendLauncher = _gameObject.GetComponent<VisionBackendLauncher>();
+            _backendLauncher.StartOnPlay = false;
             _referenceFrames = new[] { new PoseFrame(0.0) };
             _poseSource = new FakePoseSource(_referenceFrames);
         }
@@ -27,6 +32,10 @@ namespace Dance.Tests
         [TearDown]
         public void TearDown()
         {
+            typeof(DanceGameController)
+                .GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_controller, null);
+            _backendLauncher.StopBackend();
             UnityEngine.Object.DestroyImmediate(_gameObject);
         }
 
@@ -80,6 +89,76 @@ namespace Dance.Tests
                 "Songs/missing.mp4",
                 null,
                 _poseSource));
+        }
+
+        [Test]
+        public void StartSong_WithFakeSource_DoesNotStartBackend()
+        {
+            _backendLauncher.BackendDirectory = Path.Combine(
+                Path.GetTempPath(),
+                Guid.NewGuid().ToString("N"));
+
+            DanceGameFlow flow = StartSong();
+
+            Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
+            Assert.That(_backendLauncher.IsRunning, Is.False);
+        }
+
+        [Test]
+        public void StartSong_WithDefaultSource_StartsRealBackend()
+        {
+            string backendDirectory = CreateSleepingBackend();
+            _backendLauncher.BackendDirectory = backendDirectory;
+            _backendLauncher.PythonExecutable = "python";
+
+            try
+            {
+                DanceGameFlow flow = _controller.StartSong(
+                    "song_01",
+                    "Songs/missing.mp4",
+                    _referenceFrames);
+
+                Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
+                Assert.That(_backendLauncher.IsRunning, Is.True);
+            }
+            finally
+            {
+                _backendLauncher.StopBackend();
+                Directory.Delete(backendDirectory, true);
+            }
+        }
+
+        [Test]
+        public void StartSong_BackendCannotStart_ReportsFailureAndStaysReady()
+        {
+            _backendLauncher.BackendDirectory = Path.Combine(
+                Path.GetTempPath(),
+                Guid.NewGuid().ToString("N"));
+            _backendLauncher.PythonExecutable = "python";
+            string error = null;
+            _controller.BackendStartupFailed += message => error = message;
+
+            Assert.Throws<DirectoryNotFoundException>(() => _controller.StartSong(
+                "song_01",
+                "Songs/missing.mp4",
+                _referenceFrames));
+
+            Assert.That(error, Is.Not.Null.And.Contains(_backendLauncher.BackendDirectory));
+            Assert.That(_controller.CurrentSong, Is.Null);
+        }
+
+        private static string CreateSleepingBackend()
+        {
+            string backendDirectory = Path.Combine(
+                Path.GetTempPath(),
+                "DanceGameControllerBackendTests",
+                Guid.NewGuid().ToString("N"));
+            string mainDirectory = Path.Combine(backendDirectory, "src", "live");
+            Directory.CreateDirectory(mainDirectory);
+            File.WriteAllText(
+                Path.Combine(mainDirectory, "main.py"),
+                "import time\ntime.sleep(30)\n");
+            return backendDirectory;
         }
 
         private DanceGameFlow StartSong()
