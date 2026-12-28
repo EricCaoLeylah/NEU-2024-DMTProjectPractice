@@ -1,0 +1,161 @@
+using Dance.Contracts;
+using Dance.Gameplay;
+using Dance.Input;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Dance.Tests
+{
+    public sealed class PoseDebugOverlayTests
+    {
+        private GameObject _gameObject;
+        private PoseDebugOverlay _overlay;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _gameObject = new GameObject("PoseDebugOverlayTests");
+            _overlay = _gameObject.AddComponent<PoseDebugOverlay>();
+            _overlay.StartOnPlay = false;
+            _overlay.Port = 0;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_gameObject != null)
+            {
+                Object.DestroyImmediate(_gameObject);
+            }
+        }
+
+        [Test]
+        public void CalculateScreenRect_NormalizedValues_ReturnsPixelRectangle()
+        {
+            Rect result = PoseDebugOverlay.CalculateScreenRect(
+                new Rect(0.5f, 0.1f, 0.25f, 0.4f),
+                1000.0f,
+                2000.0f);
+
+            Assert.That(result, Is.EqualTo(new Rect(500.0f, 200.0f, 250.0f, 800.0f)));
+        }
+
+        [Test]
+        public void ProjectJoint_MirrorSetting_FlipsOnlyHorizontalCoordinate()
+        {
+            Rect target = new Rect(100.0f, 200.0f, 400.0f, 600.0f);
+            Vector2 position = new Vector2(0.25f, 0.5f);
+
+            Vector2 normal = PoseDebugOverlay.ProjectJoint(position, target, mirrorX: false);
+            Vector2 mirrored = PoseDebugOverlay.ProjectJoint(position, target, mirrorX: true);
+
+            Assert.That(normal, Is.EqualTo(new Vector2(200.0f, 500.0f)));
+            Assert.That(mirrored, Is.EqualTo(new Vector2(400.0f, 500.0f)));
+        }
+
+        [Test]
+        public void CountReliableJoints_FiltersLowConfidenceAndInvalidPositions()
+        {
+            PoseFrame frame = CreateReliableFrame(1234.0);
+            frame.SetJoint(JointId.LeftShoulder, new Vector2(0.5f, 0.5f), 0.2f);
+            frame.SetJoint(JointId.RightShoulder, new Vector2(1.2f, 0.5f), 1.0f);
+            frame.SetJoint(JointId.LeftElbow, new Vector2(float.NaN, 0.5f), 1.0f);
+
+            int count = PoseDebugOverlay.CountReliableJoints(frame, 0.5f);
+
+            Assert.That(count, Is.EqualTo(PoseFrame.JointCount - 3));
+        }
+
+        [Test]
+        public void SetPoseSource_FakeSource_DisplaysLatestFrame()
+        {
+            PoseFrame frame = CreateReliableFrame(1234.0);
+            FakePoseSource source = new FakePoseSource(new[] { frame }, framesPerSecond: 10.0);
+
+            _overlay.SetPoseSource(source);
+            source.Advance(100.0);
+
+            Assert.That(_overlay.PoseSource, Is.SameAs(source));
+            Assert.That(_overlay.OwnsPoseSource, Is.False);
+            Assert.That(_overlay.UdpSource, Is.Null);
+            Assert.That(_overlay.StatusText, Does.Contain("1234").And.Contain("12/12"));
+        }
+
+        [Test]
+        public void StartDefaultSource_CalledTwice_ReusesSource()
+        {
+            _overlay.StartDefaultSource();
+            IPoseSource source = _overlay.PoseSource;
+            UdpPoseSource udpSource = _overlay.UdpSource;
+
+            _overlay.StartDefaultSource();
+
+            Assert.That(_overlay.PoseSource, Is.SameAs(source));
+            Assert.That(_overlay.UdpSource, Is.SameAs(udpSource));
+            Assert.That(_overlay.OwnsPoseSource, Is.True);
+            Assert.That(udpSource.IsRunning, Is.True);
+        }
+
+        [Test]
+        public void StopPoseSource_OwnedUdp_StopsReceiver()
+        {
+            _overlay.StartDefaultSource();
+            UdpPoseSource udpSource = _overlay.UdpSource;
+
+            _overlay.StopPoseSource();
+
+            Assert.That(udpSource.IsRunning, Is.False);
+            Assert.That(_overlay.PoseSource, Is.Null);
+            Assert.That(_overlay.UdpSource, Is.Null);
+            Assert.That(_overlay.OwnsPoseSource, Is.False);
+        }
+
+        [Test]
+        public void SetPoseSource_ReplacingOwnedSource_StopsPreviousReceiver()
+        {
+            _overlay.StartDefaultSource();
+            UdpPoseSource udpSource = _overlay.UdpSource;
+            FakePoseSource replacement = new FakePoseSource(new[] { CreateReliableFrame(0.0) });
+
+            _overlay.SetPoseSource(replacement);
+
+            Assert.That(udpSource.IsRunning, Is.False);
+            Assert.That(_overlay.PoseSource, Is.SameAs(replacement));
+            Assert.That(_overlay.OwnsPoseSource, Is.False);
+        }
+
+        [Test]
+        public void Destroy_ExternalUdp_LeavesReceiverRunning()
+        {
+            UdpPoseSource externalSource = new UdpPoseSource(port: 0);
+
+            try
+            {
+                externalSource.Start();
+                _overlay.SetPoseSource(externalSource);
+
+                Object.DestroyImmediate(_gameObject);
+                _gameObject = null;
+                _overlay = null;
+
+                Assert.That(externalSource.IsRunning, Is.True);
+            }
+            finally
+            {
+                externalSource.Dispose();
+            }
+        }
+
+        private static PoseFrame CreateReliableFrame(double captureTimeMs)
+        {
+            PoseFrame frame = new PoseFrame(captureTimeMs);
+
+            for (int i = 0; i < PoseFrame.JointCount; i++)
+            {
+                frame.SetJoint((JointId)i, new Vector2(0.5f, 0.5f), 1.0f);
+            }
+
+            return frame;
+        }
+    }
+}
