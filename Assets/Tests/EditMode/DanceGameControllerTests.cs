@@ -15,6 +15,7 @@ namespace Dance.Tests
         private GameObject _gameObject;
         private DanceGameController _controller;
         private VisionBackendLauncher _backendLauncher;
+        private PoseDebugOverlay _debugOverlay;
         private FakePoseSource _poseSource;
         private PoseFrame[] _referenceFrames;
 
@@ -23,7 +24,11 @@ namespace Dance.Tests
         {
             _gameObject = new GameObject("DanceGameControllerTests");
             _gameObject.AddComponent<SongVideoPlayer>();
+            _debugOverlay = _gameObject.AddComponent<PoseDebugOverlay>();
             _controller = _gameObject.AddComponent<DanceGameController>();
+            typeof(DanceGameController)
+                .GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_controller, null);
             _backendLauncher = _gameObject.GetComponent<VisionBackendLauncher>();
             _backendLauncher.StartOnPlay = false;
             _referenceFrames = new[] { new PoseFrame(0.0) };
@@ -121,6 +126,9 @@ namespace Dance.Tests
 
                 Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
                 Assert.That(_backendLauncher.IsRunning, Is.True);
+                Assert.That(_debugOverlay.PoseSource, Is.SameAs(_controller.CurrentPoseSource));
+                Assert.That(_debugOverlay.UdpSource, Is.Not.Null);
+                Assert.That(_debugOverlay.OwnsPoseSource, Is.False);
             }
             finally
             {
@@ -207,6 +215,50 @@ namespace Dance.Tests
             finally
             {
                 leaderboard.Clear();
+            }
+        }
+
+        [Test]
+        public void Awake_WithDebugOverlay_DisablesStandaloneSourceStartup()
+        {
+            Assert.That(_debugOverlay.StartOnPlay, Is.False);
+        }
+
+        [Test]
+        public void StartSong_WithFakeSource_SharesSourceWithDebugOverlay()
+        {
+            StartSong();
+
+            Assert.That(_controller.CurrentPoseSource, Is.SameAs(_poseSource));
+            Assert.That(_debugOverlay.PoseSource, Is.SameAs(_poseSource));
+            Assert.That(_debugOverlay.OwnsPoseSource, Is.False);
+        }
+
+        [Test]
+        public void StartSong_DebugOverlayAlreadyRunning_ReusesItsSingleUdpSource()
+        {
+            string backendDirectory = CreateSleepingBackend();
+            _backendLauncher.BackendDirectory = backendDirectory;
+            _backendLauncher.PythonExecutable = "python";
+            _debugOverlay.Port = 0;
+            _debugOverlay.StartDefaultSource();
+            IPoseSource sharedSource = _debugOverlay.PoseSource;
+            UdpPoseSource sharedUdp = _debugOverlay.UdpSource;
+
+            try
+            {
+                _controller.StartSong("song_01", "Songs/missing.mp4", _referenceFrames);
+
+                Assert.That(_controller.CurrentPoseSource, Is.SameAs(sharedSource));
+                Assert.That(_debugOverlay.PoseSource, Is.SameAs(sharedSource));
+                Assert.That(_debugOverlay.UdpSource, Is.SameAs(sharedUdp));
+                Assert.That(_debugOverlay.OwnsPoseSource, Is.True);
+                Assert.That(sharedUdp.IsRunning, Is.True);
+            }
+            finally
+            {
+                _backendLauncher.StopBackend();
+                Directory.Delete(backendDirectory, true);
             }
         }
 

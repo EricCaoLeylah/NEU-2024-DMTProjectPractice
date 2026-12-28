@@ -125,6 +125,21 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void SetPoseSource_SameOwnedSource_DoesNotStopReceiver()
+        {
+            _overlay.StartDefaultSource();
+            IPoseSource source = _overlay.PoseSource;
+            UdpPoseSource udpSource = _overlay.UdpSource;
+
+            _overlay.SetPoseSource(source);
+
+            Assert.That(_overlay.PoseSource, Is.SameAs(source));
+            Assert.That(_overlay.UdpSource, Is.SameAs(udpSource));
+            Assert.That(_overlay.OwnsPoseSource, Is.True);
+            Assert.That(udpSource.IsRunning, Is.True);
+        }
+
+        [Test]
         public void Destroy_ExternalUdp_LeavesReceiverRunning()
         {
             UdpPoseSource externalSource = new UdpPoseSource(port: 0);

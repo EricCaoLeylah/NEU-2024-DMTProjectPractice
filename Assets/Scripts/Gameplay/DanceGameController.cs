@@ -14,11 +14,13 @@ namespace Dance.Gameplay
     {
         private SongVideoPlayer _songVideoPlayer;
         private VisionBackendLauncher _backendLauncher;
+        private PoseDebugOverlay _debugOverlay;
         private IPoseSource _poseSource;
         private bool _ownsPoseSource;
         private string _videoRelativePath;
 
         public DanceGameFlow CurrentSong { get; private set; }
+        public IPoseSource CurrentPoseSource => _poseSource;
         public SongResult LastResult { get; private set; }
         public IReadOnlyList<SongResult> Leaderboard { get; private set; } = new SongResult[0];
 
@@ -33,6 +35,12 @@ namespace Dance.Gameplay
         private void Awake()
         {
             InitializeVideo();
+            _debugOverlay = GetComponent<PoseDebugOverlay>();
+
+            if (_debugOverlay != null)
+            {
+                _debugOverlay.StartOnPlay = false;
+            }
         }
 
         public DanceGameFlow StartSong(
@@ -190,6 +198,11 @@ namespace Dance.Gameplay
 
         private void SetPoseSource(IPoseSource poseSource)
         {
+            if (poseSource == null && _poseSource == null && _debugOverlay != null)
+            {
+                poseSource = _debugOverlay.PoseSource;
+            }
+
             if (poseSource != null && !ReferenceEquals(_poseSource, poseSource))
             {
                 DisposePoseSource();
@@ -213,6 +226,12 @@ namespace Dance.Gameplay
             if (_poseSource is SmoothedPoseSource smoothed)
             {
                 smoothed.Reset();
+            }
+
+            if (_debugOverlay != null &&
+                !ReferenceEquals(_debugOverlay.PoseSource, _poseSource))
+            {
+                _debugOverlay.SetPoseSource(_poseSource);
             }
         }
 

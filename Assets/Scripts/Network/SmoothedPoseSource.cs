@@ -43,6 +43,8 @@ namespace Dance.Input
             _latestFilter = CreateFilter();
         }
 
+        public IPoseSource InnerSource => _source;
+
         public PoseFrame Latest
         {
             get

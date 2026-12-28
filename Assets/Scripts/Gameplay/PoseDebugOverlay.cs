@@ -120,9 +120,15 @@ namespace Dance.Gameplay
                 throw new ArgumentNullException(nameof(poseSource));
             }
 
+            if (ReferenceEquals(_poseSource, poseSource))
+            {
+                return;
+            }
+
             StopPoseSource();
             _poseSource = poseSource;
-            _udpSource = poseSource as UdpPoseSource;
+            _udpSource = poseSource as UdpPoseSource ??
+                (poseSource as SmoothedPoseSource)?.InnerSource as UdpPoseSource;
         }
 
         public void StopPoseSource()
