@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using Dance.Contracts;
 using Dance.Gameplay;
@@ -219,6 +221,33 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void StartSong_CustomBackendPort_UsesSamePortForUdpAndOverlay()
+        {
+            string backendDirectory = CreateSleepingBackend();
+            int port = GetFreeUdpPort();
+            _backendLauncher.BackendDirectory = backendDirectory;
+            _backendLauncher.PythonExecutable = "python";
+            _backendLauncher.Port = port;
+
+            try
+            {
+                _controller.StartSong("song_01", "Songs/missing.mp4", _referenceFrames);
+
+                UdpPoseSource udpSource = _debugOverlay.UdpSource;
+                Assert.That(udpSource, Is.Not.Null);
+                Assert.That(udpSource.Port, Is.EqualTo(port));
+                Assert.That(udpSource.BoundPort, Is.EqualTo(port));
+                Assert.That(_debugOverlay.Port, Is.EqualTo(port));
+                Assert.That(_debugOverlay.PoseSource, Is.SameAs(_controller.CurrentPoseSource));
+            }
+            finally
+            {
+                _backendLauncher.StopBackend();
+                Directory.Delete(backendDirectory, true);
+            }
+        }
+
+        [Test]
         public void Awake_WithDebugOverlay_DisablesStandaloneSourceStartup()
         {
             Assert.That(_debugOverlay.StartOnPlay, Is.False);
@@ -240,7 +269,9 @@ namespace Dance.Tests
             string backendDirectory = CreateSleepingBackend();
             _backendLauncher.BackendDirectory = backendDirectory;
             _backendLauncher.PythonExecutable = "python";
-            _debugOverlay.Port = 0;
+            int port = GetFreeUdpPort();
+            _backendLauncher.Port = port;
+            _debugOverlay.Port = port;
             _debugOverlay.StartDefaultSource();
             IPoseSource sharedSource = _debugOverlay.PoseSource;
             UdpPoseSource sharedUdp = _debugOverlay.UdpSource;
@@ -259,6 +290,14 @@ namespace Dance.Tests
             {
                 _backendLauncher.StopBackend();
                 Directory.Delete(backendDirectory, true);
+            }
+        }
+
+        private static int GetFreeUdpPort()
+        {
+            using (UdpClient client = new UdpClient(0))
+            {
+                return ((IPEndPoint)client.Client.LocalEndPoint).Port;
             }
         }
 

@@ -35,11 +35,17 @@ namespace Dance.Gameplay
         private void Awake()
         {
             InitializeVideo();
+            _backendLauncher = GetComponent<VisionBackendLauncher>();
             _debugOverlay = GetComponent<PoseDebugOverlay>();
 
             if (_debugOverlay != null)
             {
                 _debugOverlay.StartOnPlay = false;
+
+                if (_backendLauncher != null)
+                {
+                    _debugOverlay.Port = _backendLauncher.Port;
+                }
             }
         }
 
@@ -171,7 +177,6 @@ namespace Dance.Gameplay
             return _songVideoPlayer;
         }
 
-        // TODO: B11 让后端、UDP 接收器和调试预览共享同一主机及端口配置。
         private void StartBackend()
         {
             if (_backendLauncher == null)
@@ -217,7 +222,8 @@ namespace Dance.Gameplay
 
             if (_poseSource == null)
             {
-                UdpPoseSource udpPoseSource = new UdpPoseSource();
+                int port = _backendLauncher != null ? _backendLauncher.Port : 5055;
+                UdpPoseSource udpPoseSource = new UdpPoseSource(port);
                 udpPoseSource.Start();
                 _poseSource = new SmoothedPoseSource(udpPoseSource, ownsSource: true);
                 _ownsPoseSource = true;

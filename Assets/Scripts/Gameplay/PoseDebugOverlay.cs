@@ -84,6 +84,13 @@ namespace Dance.Gameplay
 
         private void Start()
         {
+            VisionBackendLauncher backendLauncher = GetComponent<VisionBackendLauncher>();
+
+            if (backendLauncher != null)
+            {
+                _port = backendLauncher.Port;
+            }
+
             if (_startOnPlay)
             {
                 StartDefaultSource();
@@ -129,6 +136,11 @@ namespace Dance.Gameplay
             _poseSource = poseSource;
             _udpSource = poseSource as UdpPoseSource ??
                 (poseSource as SmoothedPoseSource)?.InnerSource as UdpPoseSource;
+
+            if (_udpSource != null && _udpSource.IsRunning)
+            {
+                _port = _udpSource.BoundPort;
+            }
         }
 
         public void StopPoseSource()

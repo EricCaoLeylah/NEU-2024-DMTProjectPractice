@@ -1,3 +1,4 @@
+using System.Reflection;
 using Dance.Contracts;
 using Dance.Gameplay;
 using Dance.Input;
@@ -79,6 +80,23 @@ namespace Dance.Tests
             Assert.That(_overlay.OwnsPoseSource, Is.False);
             Assert.That(_overlay.UdpSource, Is.Null);
             Assert.That(_overlay.StatusText, Does.Contain("1234").And.Contain("12/12"));
+        }
+
+        [Test]
+        public void Start_WithBackendLauncher_UsesBackendPort()
+        {
+            VisionBackendLauncher backendLauncher = _gameObject.AddComponent<VisionBackendLauncher>();
+            backendLauncher.StartOnPlay = false;
+            backendLauncher.Port = 0;
+            _overlay.StartOnPlay = true;
+
+            typeof(PoseDebugOverlay)
+                .GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_overlay, null);
+
+            Assert.That(_overlay.UdpSource, Is.Not.Null);
+            Assert.That(_overlay.UdpSource.Port, Is.Zero);
+            Assert.That(_overlay.UdpSource.IsRunning, Is.True);
         }
 
         [Test]
