@@ -5,6 +5,8 @@ namespace Dance.Scoring
 {
     public sealed class BoneCosinePoseComparer : IPoseComparer
     {
+        // TODO: B13 用左右不对称动作验证参考谱面与顶置摄像头的镜像和坐标方向一致。
+        // TODO: B14 实机校准上下肢权重、置信度和有效肢体覆盖率，并迁移到 DanceTuning。
         private static readonly Bone[] Bones =
         {
             new Bone(JointId.LeftShoulder, JointId.LeftElbow, 0.20f),

@@ -15,6 +15,7 @@ namespace Dance.Gameplay
         private double _lastCaptureTimeMs;
         private bool _hasJudgedFrame;
 
+        // TODO: B14 从 DanceTuning 读取倒计时、判定间隔和匹配窗口，保持默认值兼容。
         public DanceGameFlow(
             string songId,
             IPoseSource poseSource,

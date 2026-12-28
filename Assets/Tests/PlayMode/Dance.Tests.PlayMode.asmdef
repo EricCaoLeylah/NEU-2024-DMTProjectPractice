@@ -1,0 +1,24 @@
+{
+  "name": "Dance.Tests.PlayMode",
+  "rootNamespace": "Dance.Tests.PlayMode",
+  "references": [
+    "Dance.Contracts",
+    "Dance.Input",
+    "Dance.Scoring",
+    "Dance.Gameplay",
+    "UnityEngine.TestRunner"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

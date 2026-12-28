@@ -58,6 +58,9 @@ namespace Dance.Gameplay
             }
         }
 
+        // TODO: B11 从统一配置读取端口，并同步给 UDP 接收器和姿态调试预览。
+        // TODO: B12 将摄像头启动失败、运行中退出和恢复策略接入 PoseSourceHealthMonitor。
+        // TODO: B20 验证 Release 包中的 Python 运行时、依赖和后端目录解析。
         public void StartBackend()
         {
             if (IsRunning)

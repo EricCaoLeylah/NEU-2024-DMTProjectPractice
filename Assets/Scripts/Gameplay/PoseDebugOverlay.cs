@@ -155,6 +155,7 @@ namespace Dance.Gameplay
                 Mathf.Clamp01(normalizedRect.height) * screenHeight);
         }
 
+        // TODO: B13 用实机左右手动作确认 MirrorX、Y 轴方向和评分坐标约定一致。
         public static Vector2 ProjectJoint(
             Vector2 normalizedPosition,
             Rect targetRect,

@@ -43,6 +43,8 @@ namespace Dance.Gameplay
             }
         }
 
+        // TODO: B04 增加 StartSong(songId) 入口，通过 SongCatalog 和 PoseChartLoader 加载真实歌曲。
+        // TODO: B08 与 C 的选歌、HUD、结算和错误提示 Prefab 对接，保持此低级别入口便于测试。
         public DanceGameFlow StartSong(
             string songId,
             string videoRelativePath,
@@ -119,6 +121,8 @@ namespace Dance.Gameplay
             }
         }
 
+        // TODO: B09 增加暂停、继续、重新开始、退出选歌和下一首，并定义后端与视频资源状态。
+        // TODO: B12 接入 PoseSourceHealthMonitor，处理首帧超时、姿态停滞和后端中途退出。
         public void StopSong()
         {
             if (CurrentSong != null)
@@ -167,6 +171,7 @@ namespace Dance.Gameplay
             return _songVideoPlayer;
         }
 
+        // TODO: B11 让后端、UDP 接收器和调试预览共享同一主机及端口配置。
         private void StartBackend()
         {
             if (_backendLauncher == null)

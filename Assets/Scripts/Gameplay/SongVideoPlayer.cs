@@ -57,6 +57,9 @@ namespace Dance.Gameplay
             return _videoPlayer;
         }
 
+        // TODO: B05 使用真实 MP4 验证准备、非零时钟、首帧暂停/恢复、音频和曲终事件。
+        // TODO: B05 与 C 确认 RenderTexture 到 RawImage 的竖屏显示和宽高比配置。
+        // TODO: B17 将真实视频及解码失败场景接入 PlayMode 集成测试。
         public void PlayFromStreamingAssets(string relativePath)
         {
             if (string.IsNullOrWhiteSpace(relativePath))
