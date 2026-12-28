@@ -7,8 +7,9 @@
 
 ## 开发运行
 
-- TODO: B06 说明 B_CoreDemo 的打开方式和组件配置。
-- TODO: B07 说明如何使用假数据完成演示。
+- 在 Unity 中打开 `Assets/Scenes/Development/B_CoreDemo.unity`，进入 Play Mode 即可运行假数据演示。场景组件缺失时，可执行菜单 `Dance/Create or Configure B Core Demo` 补齐。
+- `FakeDanceDemo` 自动开始 3 秒倒计时，随后等待首个假姿态帧，再进行 4 秒逐拍评分。左侧显示状态、分数、Combo、判定、结算和排行榜；结束后点击“再玩一次”验证状态重置。
+- 演示使用模拟歌曲时钟，不启动 Python 后端、不绑定 UDP 5055，也不读取 MP4。正式 UI 可读取 `CurrentFlow`、`LastResult`、`Leaderboard`，并订阅 `DemoStarted`、`Judged`、`DemoCompleted`。
 - TODO: B13 记录摄像头镜像、坐标原点、站位和实机校准方法。
 - TODO: B23 说明 UDP 5055、视觉后端启动和常见问题排查。
 
