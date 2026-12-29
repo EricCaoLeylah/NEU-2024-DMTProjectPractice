@@ -9,6 +9,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Video;
+using UnityEngine.TestTools;
 
 namespace Dance.Tests
 {
@@ -98,6 +99,10 @@ namespace Dance.Tests
             Assert.That(flow.useCoreGameplay, Is.True);
             Assert.That(flow.coreController, Is.Not.Null);
             Assert.That(flow.cueStrip, Is.Not.Null);
+            Assert.That(flow.coreStatusRoot, Is.Not.Null);
+            Assert.That(flow.coreStatusLabel, Is.Not.Null);
+            Assert.That(flow.coreStatusButton, Is.Not.Null);
+            Assert.That(flow.coreStatusRoot.activeSelf, Is.False);
             Assert.That(flow.videoBackdrop.defaultClip, Is.Null);
             Assert.That(flow.videoBackdrop.loop, Is.False);
             Assert.That(flow.videoBackdrop.startPlayback, Is.False);
@@ -107,6 +112,45 @@ namespace Dance.Tests
             Assert.That(players.Length, Is.EqualTo(1));
             VisionBackendLauncher backend = flow.coreController.GetComponent<VisionBackendLauncher>();
             Assert.That(backend.StartOnPlay, Is.False);
+        }
+
+        [Test]
+        public void CoreFailure_DisplaysVisibleErrorPanel()
+        {
+            EditorSceneManager.OpenScene(
+                "Assets/NeonDemo/CoachCueDemo.unity",
+                OpenSceneMode.Single);
+            JustDanceGameFlow flow = UnityEngine.Object.FindAnyObjectByType<JustDanceGameFlow>();
+            LogAssert.Expect(
+                LogType.Error,
+                new System.Text.RegularExpressions.Regex("核心运行失败.*测试错误"));
+
+            typeof(JustDanceGameFlow)
+                .GetMethod(
+                    "OnCoreFailure",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(flow, new object[] { "测试错误" });
+
+            Assert.That(flow.coreStatusRoot.activeSelf, Is.True);
+            Assert.That(flow.coreStatusLabel.text, Does.Contain("测试错误"));
+        }
+
+        [Test]
+        public void CoreHealthWarning_DisplaysVisibleStatusPanel()
+        {
+            EditorSceneManager.OpenScene(
+                "Assets/NeonDemo/CoachCueDemo.unity",
+                OpenSceneMode.Single);
+            JustDanceGameFlow flow = UnityEngine.Object.FindAnyObjectByType<JustDanceGameFlow>();
+
+            typeof(JustDanceGameFlow)
+                .GetMethod(
+                    "OnCoreHealthChanged",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(flow, new object[] { PoseHealthStatus.FrameStalled, "姿态数据已停滞" });
+
+            Assert.That(flow.coreStatusRoot.activeSelf, Is.True);
+            Assert.That(flow.coreStatusLabel.text, Is.EqualTo("姿态数据已停滞"));
         }
 
         private static PoseFrame CreateFrame(double captureTimeMs, float confidence)

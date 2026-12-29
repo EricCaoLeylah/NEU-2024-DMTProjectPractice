@@ -32,6 +32,12 @@
 - UI 与核心共享 `FullscreenVideo` 上的同一个 `VideoPlayer`：核心控制播放、暂停和时钟，UI 负责全屏显示。真实谱面转换为领舞提示，核心判定驱动评语与分数，结算和排行榜读取核心数据。
 - 修改场景结构后，可执行菜单 `Dance/Configure UI Core Integration` 补齐组件。关闭 `useCoreGameplay` 可恢复 C 的三首内置演示。
 
+### 运行健康与错误提示
+
+- `PoseSourceHealthMonitor` 监测首帧超时、姿态停滞、持续无效 UDP 包、采集时间回退和后端退出。玩家离开画面只提示；需要干预的异常会暂停歌曲，恢复后由玩家主动继续。
+- 正式 UI 的 `CoreStatusOverlay` 显示启动、播放和健康异常原因。暂停异常可点击“继续”，启动或播放失败会返回大厅并保留错误说明。
+- 评分器分别读取玩家与参考画面的宽高比。玩家默认 1280×720，参考画面读取谱面 `VideoWidth/VideoHeight`，避免不同画面比例造成方向误差。
+
 ## 测试与验收
 
 - TODO: B17 记录 EditMode、PlayMode 和真实视频集成测试命令。

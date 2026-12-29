@@ -252,15 +252,13 @@ namespace Dance.Gameplay
 
         private void OnPoseHealthChanged(PoseHealthStatus status)
         {
-            PoseHealthChanged?.Invoke(status, PoseHealth.Message);
-
-            if (!PoseHealth.ShouldPause || CurrentSong == null)
-                return;
-
-            if (CurrentSong.State == GameState.Countdown ||
-                CurrentSong.State == GameState.WaitingForSong ||
-                CurrentSong.State == GameState.Playing)
+            if (PoseHealth.ShouldPause && CurrentSong != null &&
+                (CurrentSong.State == GameState.Countdown ||
+                 CurrentSong.State == GameState.WaitingForSong ||
+                 CurrentSong.State == GameState.Playing))
                 PauseSong();
+
+            PoseHealthChanged?.Invoke(status, PoseHealth.Message);
         }
 
         public void PauseSong()

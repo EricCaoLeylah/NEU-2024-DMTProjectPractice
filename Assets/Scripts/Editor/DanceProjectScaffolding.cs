@@ -101,6 +101,7 @@ namespace Dance.Editor
             flow.videoBackdrop.rememberLastFile = false;
             flow.videoBackdrop.startPlayback = false;
             flow.videoBackdrop.inputEnabled = false;
+            JustDanceLab.NeonDemo.EditorTools.GameFlowUiBuilder.BuildCoreStatusPanel(flow);
             EditorUtility.SetDirty(songVideoPlayer);
             EditorUtility.SetDirty(backendLauncher);
             EditorUtility.SetDirty(debugOverlay);

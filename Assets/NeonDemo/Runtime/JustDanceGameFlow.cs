@@ -83,6 +83,10 @@ namespace JustDanceLab.NeonDemo
         public GameObject countdownRoot;
         public GameObject resultRoot;
         public GameObject leaderboardRoot;
+        public GameObject coreStatusRoot;
+        public TMP_Text coreStatusLabel;
+        public Button coreStatusButton;
+        public TMP_Text coreStatusButtonLabel;
 
         [Header("选歌大厅")]
         public TMP_Text lobbyIndexLabel;
@@ -244,6 +248,7 @@ namespace JustDanceLab.NeonDemo
                 }
                 coreController.SongPlaybackFailed += OnCoreFailure;
                 coreController.BackendStartupFailed += OnCoreFailure;
+                coreController.PoseHealthChanged += OnCoreHealthChanged;
                 return true;
             }
             catch (Exception exception)
@@ -376,6 +381,7 @@ namespace JustDanceLab.NeonDemo
             BindClick(resultAgainButton, ReplaySelectedSong);
             BindClick(resultSongsButton, BackToLobby);
             BindClick(leaderboardBackButton, CloseLeaderboard);
+            BindClick(coreStatusButton, OnCoreStatusAction);
             if (lobbyTrackButtons != null)
             {
                 for (int i = 0; i < lobbyTrackButtons.Length; i++)
@@ -572,6 +578,7 @@ namespace JustDanceLab.NeonDemo
 
         void StartCoreSong()
         {
+            SetActive(coreStatusRoot, false);
             try
             {
                 SubscribeCoreFlow(coreController.StartSong(CurrentSong.id, CorePoseSource));
@@ -601,6 +608,32 @@ namespace JustDanceLab.NeonDemo
             if (coreController != null) coreController.ExitToSongSelection();
             SubscribeCoreFlow(null);
             EnterLobby();
+            ShowCoreStatus("运行失败\n" + message);
+        }
+
+        void OnCoreHealthChanged(PoseHealthStatus status, string message)
+        {
+            if (status == PoseHealthStatus.Healthy ||
+                status == PoseHealthStatus.WaitingForFirstFrame)
+                SetActive(coreStatusRoot, false);
+            else
+                ShowCoreStatus(message);
+        }
+
+        void ShowCoreStatus(string message)
+        {
+            if (coreStatusRoot != null) coreStatusRoot.transform.SetAsLastSibling();
+            SetActive(coreStatusRoot, true);
+            SetText(coreStatusLabel, message);
+            bool canResume = coreFlow != null && coreFlow.State == GameState.Paused;
+            SetText(coreStatusButtonLabel, canResume ? "继续" : "返回选歌");
+        }
+
+        void OnCoreStatusAction()
+        {
+            if (coreFlow != null && coreFlow.State == GameState.Paused)
+                coreController.ResumeSong();
+            SetActive(coreStatusRoot, false);
         }
 
         public void BackToLobby()
@@ -664,6 +697,7 @@ namespace JustDanceLab.NeonDemo
             SetActive(countdownRoot, false);
             SetActive(resultRoot, false);
             SetActive(leaderboardRoot, false);
+            SetActive(coreStatusRoot, false);
             HideAllHud();
             ClearSelection();
             RefreshLobby();
@@ -684,6 +718,7 @@ namespace JustDanceLab.NeonDemo
             SetActive(resultRoot, false);
             SetActive(leaderboardRoot, false);
             SetActive(countdownRoot, true);
+            SetActive(coreStatusRoot, false);
             HideAllHud();
             PrepareCountdownUi();
             UpdateCountdownVisual(0f, Mathf.Max(0.5f, countdownSeconds));
@@ -878,6 +913,7 @@ namespace JustDanceLab.NeonDemo
             SetActive(countdownRoot, false);
             SetActive(leaderboardRoot, false);
             SetActive(resultRoot, true);
+            SetActive(coreStatusRoot, false);
             PopulateResults();
             ClearSelection();
 
@@ -1197,6 +1233,7 @@ namespace JustDanceLab.NeonDemo
             {
                 coreController.SongPlaybackFailed -= OnCoreFailure;
                 coreController.BackendStartupFailed -= OnCoreFailure;
+                coreController.PoseHealthChanged -= OnCoreHealthChanged;
             }
             SubscribeCoreFlow(null);
         }

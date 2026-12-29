@@ -80,6 +80,7 @@ namespace JustDanceLab.NeonDemo.EditorTools
             // 结算时把现有的左侧星星/进度条和顶部灵动岛留在最上层：六档结算/满分特效仍能盖在新成绩单之上播放。
             if (starWidget != null) starWidget.transform.SetAsLastSibling();
             if (ratingIsland != null) ratingIsland.transform.SetAsLastSibling();
+            BuildCoreStatusPanel(flow);
 
             // 编辑态默认预览大厅；其余页面保存为未激活，运行到对应阶段再打开。
             if (flow.countdownRoot != null) flow.countdownRoot.SetActive(false);
@@ -609,6 +610,38 @@ namespace JustDanceLab.NeonDemo.EditorTools
             Vector2 s = rect.sizeDelta;
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = new Vector2(p.x + s.x * 0.5f, p.y - s.y * 0.5f);
+        }
+
+        public static void BuildCoreStatusPanel(JustDanceGameFlow flow)
+        {
+            if (flow.coreStatusRoot != null)
+            {
+                flow.coreStatusRoot.SetActive(false);
+                return;
+            }
+
+            TMP_FontAsset font = ChineseFontAssetBuilder.EnsureChineseFont();
+            Sprite rounded = AssetDatabase.LoadAssetAtPath<Sprite>(RoundedPath);
+            GameObject root = CreatePanel(
+                flow.transform,
+                "CoreStatusOverlay",
+                flow.gameObject.layer,
+                null,
+                new Color(0.018f, 0.026f, 0.060f, 0.97f),
+                true);
+            flow.coreStatusRoot = root;
+            flow.coreStatusLabel = Text(
+                root.transform, "Message", flow.gameObject.layer, font, "运行状态",
+                100f, 650f, 880f, 300f, 38f, 24f, 38f, NearWhite,
+                TextAlignmentOptions.Center, FontStyles.Bold, 1.2f, true);
+            flow.coreStatusButton = CreateTintButton(
+                root.transform, "Action", flow.gameObject.layer, font, rounded,
+                "返回选歌", 340f, 1040f, 400f, 100f,
+                new Color(0.10f, 0.55f, 0.48f, 1f), new Color(0.16f, 0.72f, 0.62f, 1f),
+                new Color(0.06f, 0.36f, 0.32f, 1f), Color.white, 30f, 22f, 30f);
+            flow.coreStatusButtonLabel = flow.coreStatusButton.GetComponentInChildren<TMP_Text>();
+            root.SetActive(false);
+            EditorUtility.SetDirty(flow);
         }
 
         static GameObject CreatePanel(Transform parent, string name, int layer, Sprite sprite, Color color, bool raycast)
