@@ -93,7 +93,8 @@ namespace Dance.Gameplay.Development
 
             if (State == GameState.Countdown ||
                 State == GameState.WaitingForSong ||
-                State == GameState.Playing)
+                State == GameState.Playing ||
+                State == GameState.Paused)
             {
                 throw new InvalidOperationException("Finish or stop the demo before restarting.");
             }
@@ -379,6 +380,8 @@ namespace Dance.Gameplay.Development
                     return "等待首个假数据姿态帧";
                 case GameState.Playing:
                     return "正在逐拍评分";
+                case GameState.Paused:
+                    return "已暂停";
                 case GameState.Completed:
                     return "已结算，可再玩一次";
                 default:

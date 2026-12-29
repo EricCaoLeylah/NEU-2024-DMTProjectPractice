@@ -14,6 +14,7 @@ namespace Dance.Gameplay
         private double _lastSongTimeMs;
         private double _lastCaptureTimeMs;
         private bool _hasJudgedFrame;
+        private GameState _stateBeforePause;
 
         // TODO: B14 从 DanceTuning 读取倒计时、判定间隔和匹配窗口，保持默认值兼容。
         public DanceGameFlow(
@@ -64,7 +65,8 @@ namespace Dance.Gameplay
         {
             if (State == GameState.Countdown ||
                 State == GameState.WaitingForSong ||
-                State == GameState.Playing)
+                State == GameState.Playing ||
+                State == GameState.Paused)
             {
                 throw new InvalidOperationException("The current song must finish before restarting.");
             }
@@ -75,6 +77,7 @@ namespace Dance.Gameplay
             _nextJudgementMs = 0.0;
             _lastSongTimeMs = 0.0;
             _hasJudgedFrame = false;
+            _stateBeforePause = GameState.Ready;
             State = GameState.Countdown;
         }
 
@@ -161,6 +164,31 @@ namespace Dance.Gameplay
             return judgementCount;
         }
 
+        public void Pause()
+        {
+            if (State != GameState.Countdown &&
+                State != GameState.WaitingForSong &&
+                State != GameState.Playing)
+            {
+                throw new InvalidOperationException("Only an active song can be paused.");
+            }
+
+            _stateBeforePause = State;
+            State = GameState.Paused;
+        }
+
+        public GameState Resume()
+        {
+            if (State != GameState.Paused)
+            {
+                throw new InvalidOperationException("The song is not paused.");
+            }
+
+            State = _stateBeforePause;
+            _stateBeforePause = GameState.Ready;
+            return State;
+        }
+
         public void Complete()
         {
             if (State != GameState.Playing)
@@ -181,6 +209,7 @@ namespace Dance.Gameplay
             _nextJudgementMs = 0.0;
             _lastSongTimeMs = 0.0;
             _hasJudgedFrame = false;
+            _stateBeforePause = GameState.Ready;
             State = GameState.Ready;
         }
 

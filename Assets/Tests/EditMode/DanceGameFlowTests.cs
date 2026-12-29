@@ -194,6 +194,63 @@ namespace Dance.Tests
             Assert.That(_flow.Result, Is.Null);
         }
 
+        [Test]
+        public void Pause_DuringCountdown_PreservesRemainingTime()
+        {
+            _flow.StartCountdown();
+            _flow.AdvanceCountdown(1000.0);
+
+            _flow.Pause();
+            _flow.AdvanceCountdown(1000.0);
+
+            Assert.That(_flow.State, Is.EqualTo(GameState.Paused));
+            Assert.That(_flow.CountdownRemainingMs, Is.EqualTo(2000.0));
+            Assert.That(_flow.Resume(), Is.EqualTo(GameState.Countdown));
+
+            _flow.AdvanceCountdown(500.0);
+            Assert.That(_flow.CountdownRemainingMs, Is.EqualTo(1500.0));
+        }
+
+        [Test]
+        public void Pause_DuringPlaying_StopsJudgingAndResumesSameSession()
+        {
+            StartPlaying();
+            _poseSource.Advance(500.0);
+
+            _flow.Pause();
+            int judgedWhilePaused = _flow.JudgeTo(5000.0);
+
+            Assert.That(judgedWhilePaused, Is.Zero);
+            Assert.That(_flow.Score.JudgedCount, Is.Zero);
+            Assert.That(_flow.Resume(), Is.EqualTo(GameState.Playing));
+
+            _flow.JudgeTo(0.0);
+            Assert.That(_flow.Score.TotalScore, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void PauseOrResume_WhenStateDoesNotAllow_Throws()
+        {
+            Assert.Throws<InvalidOperationException>(() => _flow.Pause());
+            Assert.Throws<InvalidOperationException>(() => _flow.Resume());
+
+            _flow.StartCountdown();
+            _flow.Pause();
+            Assert.Throws<InvalidOperationException>(() => _flow.StartCountdown());
+        }
+
+        [Test]
+        public void Abort_FromPaused_ReturnsReady()
+        {
+            _flow.StartCountdown();
+            _flow.Pause();
+
+            _flow.Abort();
+
+            Assert.That(_flow.State, Is.EqualTo(GameState.Ready));
+            Assert.Throws<InvalidOperationException>(() => _flow.Resume());
+        }
+
         private void StartPlaying()
         {
             _flow.StartCountdown();

@@ -6,6 +6,7 @@ namespace Dance.Gameplay
         Countdown,
         WaitingForSong,
         Playing,
-        Completed
+        Completed,
+        Paused
     }
 }

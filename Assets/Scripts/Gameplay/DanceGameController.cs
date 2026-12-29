@@ -20,6 +20,7 @@ namespace Dance.Gameplay
         private bool _ownsPoseSource;
         private string _videoRelativePath;
         private string _streamingAssetsRoot;
+        private IReadOnlyList<PoseFrame> _referenceFrames;
 
         public DanceGameFlow CurrentSong { get; private set; }
         public IPoseSource CurrentPoseSource => _poseSource;
@@ -32,6 +33,9 @@ namespace Dance.Gameplay
         public event Action<string> SongPlaybackFailed;
         public event Action<string> BackendStartupFailed;
         public event Action<SongResult> SongCompleted;
+        public event Action SongPaused;
+        public event Action SongResumed;
+        public event Action ExitedToSongSelection;
 
         private SongVideoPlayer Video => _songVideoPlayer != null
             ? _songVideoPlayer
@@ -160,6 +164,7 @@ namespace Dance.Gameplay
 
             SetPoseSource(poseSource);
             _videoRelativePath = videoRelativePath;
+            _referenceFrames = referenceFrames;
             CurrentSong = new DanceGameFlow(
                 songId,
                 _poseSource,
@@ -202,7 +207,118 @@ namespace Dance.Gameplay
             }
         }
 
-        // TODO: B09 增加暂停、继续、重新开始、退出选歌和下一首，并定义后端与视频资源状态。
+        public void PauseSong()
+        {
+            if (CurrentSong == null)
+            {
+                throw new InvalidOperationException("No song is selected.");
+            }
+
+            CurrentSong.Pause();
+            Video.Pause();
+            SongPaused?.Invoke();
+        }
+
+        public void ResumeSong()
+        {
+            if (CurrentSong == null)
+            {
+                throw new InvalidOperationException("No song is selected.");
+            }
+
+            GameState resumedState = CurrentSong.Resume();
+
+            if (resumedState == GameState.Playing)
+            {
+                Video.Play();
+            }
+
+            SongResumed?.Invoke();
+        }
+
+        public void RestartSong()
+        {
+            if (CurrentSong == null)
+            {
+                throw new InvalidOperationException("No song is selected.");
+            }
+
+            string songId = CurrentSong.SongId;
+            string videoRelativePath = _videoRelativePath;
+            IReadOnlyList<PoseFrame> referenceFrames = _referenceFrames;
+            IPoseSource poseSource = _poseSource;
+            double judgementIntervalMs = CurrentSong.JudgementIntervalMs;
+            SongDefinition definition = CurrentSongDefinition;
+            StopSong();
+            StartSongCore(
+                songId,
+                videoRelativePath,
+                referenceFrames,
+                poseSource,
+                judgementIntervalMs,
+                definition);
+        }
+
+        public void NextSong()
+        {
+            if (Catalog == null || CurrentSongDefinition == null)
+            {
+                throw new InvalidOperationException("Start a catalog song before moving to the next one.");
+            }
+
+            int currentIndex = -1;
+
+            for (int i = 0; i < Catalog.Songs.Count; i++)
+            {
+                if (string.Equals(
+                    Catalog.Songs[i].SongId,
+                    CurrentSongDefinition.SongId,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    currentIndex = i;
+                    break;
+                }
+            }
+
+            if (currentIndex < 0)
+            {
+                throw new InvalidOperationException("The current song is not present in the catalog.");
+            }
+
+            SongDefinition next = Catalog.Songs[(currentIndex + 1) % Catalog.Songs.Count];
+            string chartPath = Songs.SongCatalog.ResolveAssetPath(
+                _streamingAssetsRoot,
+                next.ChartRelativePath);
+            IReadOnlyList<PoseFrame> referenceFrames = PoseChartLoader.Load(chartPath);
+            IPoseSource poseSource = _poseSource;
+            StopSong();
+            StartSongCore(
+                next.SongId,
+                next.VideoRelativePath,
+                referenceFrames,
+                poseSource,
+                next.JudgementIntervalMs,
+                next);
+        }
+
+        public void ExitToSongSelection()
+        {
+            StopSong();
+            DisposePoseSource();
+
+            if (_debugOverlay != null)
+            {
+                _debugOverlay.StopPoseSource();
+            }
+
+            if (_backendLauncher != null)
+            {
+                _backendLauncher.StopBackend();
+            }
+
+            ExitedToSongSelection?.Invoke();
+        }
+
         // TODO: B12 接入 PoseSourceHealthMonitor，处理首帧超时、姿态停滞和后端中途退出。
         public void StopSong()
         {
@@ -216,6 +332,7 @@ namespace Dance.Gameplay
 
             CurrentSongDefinition = null;
             _videoRelativePath = null;
+            _referenceFrames = null;
 
             if (_songVideoPlayer != null)
             {

@@ -354,6 +354,125 @@ namespace Dance.Tests
             Assert.Throws<InvalidOperationException>(() => _controller.ConfigureSongs(catalog, root));
         }
 
+        [Test]
+        public void PauseAndResume_DuringCountdown_DoNotAdvanceTime()
+        {
+            DanceGameFlow flow = StartSong();
+            int pausedCount = 0;
+            int resumedCount = 0;
+            _controller.SongPaused += () => pausedCount++;
+            _controller.SongResumed += () => resumedCount++;
+            _controller.Tick(1000.0);
+
+            _controller.PauseSong();
+            _controller.Tick(500.0);
+
+            Assert.That(flow.State, Is.EqualTo(GameState.Paused));
+            Assert.That(flow.CountdownRemainingMs, Is.EqualTo(2000.0));
+
+            _controller.ResumeSong();
+            _controller.Tick(500.0);
+
+            Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
+            Assert.That(flow.CountdownRemainingMs, Is.EqualTo(1500.0));
+            Assert.That(pausedCount, Is.EqualTo(1));
+            Assert.That(resumedCount, Is.EqualTo(1));
+            Assert.That(_backendLauncher.IsRunning, Is.False);
+        }
+
+        [Test]
+        public void RestartSong_ResetsScoreAndReusesPoseSource()
+        {
+            DanceGameFlow flow = StartSong();
+            typeof(DanceGameFlow)
+                .GetField("<State>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(flow, GameState.Playing);
+            flow.JudgeTo(0.0);
+            string videoPath = _controller.CurrentVideoRelativePath;
+
+            _controller.RestartSong();
+
+            Assert.That(_controller.CurrentSong, Is.Not.SameAs(flow));
+            Assert.That(_controller.CurrentSong.State, Is.EqualTo(GameState.Countdown));
+            Assert.That(_controller.CurrentSong.Score.JudgedCount, Is.Zero);
+            Assert.That(_controller.CurrentSong.Score.TotalScore, Is.Zero);
+            Assert.That(_controller.CurrentPoseSource, Is.SameAs(_poseSource));
+            Assert.That(_controller.CurrentVideoRelativePath, Is.EqualTo(videoPath));
+            Assert.That(_controller.LastResult, Is.Null);
+        }
+
+        [Test]
+        public void NextSong_CyclesThroughCatalogAndResetsSession()
+        {
+            string root = CreateSongFiles("catalog_song", 250.0);
+            SongDefinition first = new SongDefinition
+            {
+                SongId = "catalog_song",
+                DisplayName = "第一首",
+                VideoRelativePath = "Songs/catalog_song/video.mp4",
+                ChartRelativePath = "Songs/catalog_song/chart.json",
+                JudgementIntervalMs = 250.0
+            };
+            SongDefinition second = new SongDefinition
+            {
+                SongId = "catalog_next",
+                DisplayName = "第二首",
+                VideoRelativePath = "Songs/catalog_next/video.mp4",
+                ChartRelativePath = "Songs/catalog_song/chart.json",
+                JudgementIntervalMs = 400.0
+            };
+            SongCatalog catalog = SongCatalog.FromJson(JsonConvert.SerializeObject(new
+            {
+                Songs = new[] { first, second }
+            }));
+            _controller.ConfigureSongs(catalog, root);
+            _controller.StartSong(first.SongId, _poseSource);
+
+            _controller.NextSong();
+
+            Assert.That(_controller.CurrentSong.SongId, Is.EqualTo(second.SongId));
+            Assert.That(_controller.CurrentSong.JudgementIntervalMs, Is.EqualTo(400.0));
+            Assert.That(_controller.CurrentSong.State, Is.EqualTo(GameState.Countdown));
+            Assert.That(_controller.CurrentSong.Score.TotalScore, Is.Zero);
+            Assert.That(_controller.CurrentPoseSource, Is.SameAs(_poseSource));
+
+            _controller.NextSong();
+            Assert.That(_controller.CurrentSong.SongId, Is.EqualTo(first.SongId));
+        }
+
+        [Test]
+        public void ExitToSongSelection_StopsBackendAndReleasesUdp()
+        {
+            string backendDirectory = CreateSleepingBackend();
+            _backendLauncher.BackendDirectory = backendDirectory;
+            _backendLauncher.PythonExecutable = "python";
+            _backendLauncher.Port = GetFreeUdpPort();
+            int exitedCount = 0;
+            _controller.ExitedToSongSelection += () => exitedCount++;
+
+            try
+            {
+                _controller.StartSong("song_01", "Songs/missing.mp4", _referenceFrames);
+                UdpPoseSource udpSource = _debugOverlay.UdpSource;
+                Assert.That(udpSource.IsRunning, Is.True);
+                Assert.That(_backendLauncher.IsRunning, Is.True);
+
+                _controller.ExitToSongSelection();
+
+                Assert.That(_controller.CurrentSong, Is.Null);
+                Assert.That(_controller.CurrentPoseSource, Is.Null);
+                Assert.That(_debugOverlay.PoseSource, Is.Null);
+                Assert.That(_backendLauncher.IsRunning, Is.False);
+                Assert.That(udpSource.IsRunning, Is.False);
+                Assert.That(exitedCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                _backendLauncher.StopBackend();
+                Directory.Delete(backendDirectory, true);
+            }
+        }
+
         private string CreateSongFiles(string songId, double judgementIntervalMs)
         {
             _tempStreamingAssetsRoot = Path.Combine(

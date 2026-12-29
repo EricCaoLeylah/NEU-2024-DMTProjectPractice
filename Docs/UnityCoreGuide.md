@@ -20,6 +20,12 @@
 - JSON 谱面根节点为 `Frames` 数组，每帧复用 UDP 姿态字段：`CaptureTimeMs` 和含 12 个关节的 `Joints`。时间戳必须严格递增，坐标和置信度必须位于 0～1；旧字段 `timestamp_ms/points` 也可读取。
 - 当前 JSON 字段是临时实现约定，A 提供真实谱面后仍需共同确认格式、坐标原点和镜像方向。
 
+### 播放控制与资源状态
+
+- `PauseSong()` 可暂停倒计时、首帧等待或游玩；`ResumeSong()` 恢复暂停前状态。暂停期间不推进倒计时和评分，游玩暂停时视频同时暂停。
+- `RestartSong()` 重开当前歌曲并清空本次成绩；`NextSong()` 按目录顺序切换并在末尾回到第一首。两者都会重置倒计时并复用当前姿态源。
+- `ExitToSongSelection()` 停止视频与 Python 后端，释放 UDP 和姿态预览；保留歌曲目录、历史结算与排行榜。UI 可订阅 `SongPaused`、`SongResumed`、`ExitedToSongSelection`。
+
 ## 测试与验收
 
 - TODO: B17 记录 EditMode、PlayMode 和真实视频集成测试命令。
