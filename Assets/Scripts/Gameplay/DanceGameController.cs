@@ -4,6 +4,7 @@ using System.IO;
 using Dance.Contracts;
 using Dance.Input;
 using Dance.Scoring;
+using Dance.Gameplay.Songs;
 using UnityEngine;
 
 namespace Dance.Gameplay
@@ -18,11 +19,15 @@ namespace Dance.Gameplay
         private IPoseSource _poseSource;
         private bool _ownsPoseSource;
         private string _videoRelativePath;
+        private string _streamingAssetsRoot;
 
         public DanceGameFlow CurrentSong { get; private set; }
         public IPoseSource CurrentPoseSource => _poseSource;
         public SongResult LastResult { get; private set; }
         public IReadOnlyList<SongResult> Leaderboard { get; private set; } = new SongResult[0];
+        public Songs.SongCatalog Catalog { get; private set; }
+        public SongDefinition CurrentSongDefinition { get; private set; }
+        public string CurrentVideoRelativePath => _videoRelativePath;
 
         public event Action<string> SongPlaybackFailed;
         public event Action<string> BackendStartupFailed;
@@ -49,13 +54,76 @@ namespace Dance.Gameplay
             }
         }
 
-        // TODO: B04 增加 StartSong(songId) 入口，通过 SongCatalog 和 PoseChartLoader 加载真实歌曲。
+        public void ConfigureSongs(SongCatalog catalog, string streamingAssetsRoot)
+        {
+            if (catalog == null)
+            {
+                throw new ArgumentNullException(nameof(catalog));
+            }
+
+            if (string.IsNullOrWhiteSpace(streamingAssetsRoot))
+            {
+                throw new ArgumentException(
+                    "A StreamingAssets root is required.",
+                    nameof(streamingAssetsRoot));
+            }
+
+            if (CurrentSong != null &&
+                CurrentSong.State != GameState.Ready &&
+                CurrentSong.State != GameState.Completed)
+            {
+                throw new InvalidOperationException("Stop the current song before changing the catalog.");
+            }
+
+            Catalog = catalog;
+            _streamingAssetsRoot = Path.GetFullPath(streamingAssetsRoot);
+        }
+
+        public DanceGameFlow StartSong(string songId, IPoseSource poseSource = null)
+        {
+            if (Catalog == null)
+            {
+                _streamingAssetsRoot = Application.streamingAssetsPath;
+                Catalog = Songs.SongCatalog.LoadFromStreamingAssets();
+            }
+
+            SongDefinition definition = Catalog.GetById(songId);
+            string chartPath = Songs.SongCatalog.ResolveAssetPath(
+                _streamingAssetsRoot,
+                definition.ChartRelativePath);
+            IReadOnlyList<PoseFrame> referenceFrames = PoseChartLoader.Load(chartPath);
+            return StartSongCore(
+                definition.SongId,
+                definition.VideoRelativePath,
+                referenceFrames,
+                poseSource,
+                definition.JudgementIntervalMs,
+                definition);
+        }
+
         // TODO: B08 与 C 的选歌、HUD、结算和错误提示 Prefab 对接，保持此低级别入口便于测试。
         public DanceGameFlow StartSong(
             string songId,
             string videoRelativePath,
             IReadOnlyList<PoseFrame> referenceFrames,
             IPoseSource poseSource = null)
+        {
+            return StartSongCore(
+                songId,
+                videoRelativePath,
+                referenceFrames,
+                poseSource,
+                500.0,
+                null);
+        }
+
+        private DanceGameFlow StartSongCore(
+            string songId,
+            string videoRelativePath,
+            IReadOnlyList<PoseFrame> referenceFrames,
+            IPoseSource poseSource,
+            double judgementIntervalMs,
+            SongDefinition definition)
         {
             if (string.IsNullOrWhiteSpace(videoRelativePath))
             {
@@ -79,6 +147,8 @@ namespace Dance.Gameplay
                 StopSong();
             }
 
+            CurrentSongDefinition = null;
+            _videoRelativePath = null;
             ReferencePoseTimeline timeline = new ReferencePoseTimeline(
                 referenceFrames,
                 new BoneCosinePoseComparer());
@@ -90,9 +160,14 @@ namespace Dance.Gameplay
 
             SetPoseSource(poseSource);
             _videoRelativePath = videoRelativePath;
-            CurrentSong = new DanceGameFlow(songId, _poseSource, timeline);
+            CurrentSong = new DanceGameFlow(
+                songId,
+                _poseSource,
+                timeline,
+                judgementIntervalMs: judgementIntervalMs);
             CurrentSong.CountdownCompleted += OnCountdownCompleted;
             CurrentSong.Completed += OnSongCompleted;
+            CurrentSongDefinition = definition;
             LastResult = null;
             Leaderboard = LoadLeaderboard(songId);
             CurrentSong.StartCountdown();
@@ -138,6 +213,9 @@ namespace Dance.Gameplay
                 CurrentSong.Abort();
                 CurrentSong = null;
             }
+
+            CurrentSongDefinition = null;
+            _videoRelativePath = null;
 
             if (_songVideoPlayer != null)
             {

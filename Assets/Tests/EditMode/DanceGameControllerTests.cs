@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using Dance.Contracts;
 using Dance.Gameplay;
+using Dance.Gameplay.Songs;
 using Dance.Input;
 using Dance.Scoring;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -20,6 +23,7 @@ namespace Dance.Tests
         private PoseDebugOverlay _debugOverlay;
         private FakePoseSource _poseSource;
         private PoseFrame[] _referenceFrames;
+        private string _tempStreamingAssetsRoot;
 
         [SetUp]
         public void SetUp()
@@ -45,6 +49,12 @@ namespace Dance.Tests
                 .Invoke(_controller, null);
             _backendLauncher.StopBackend();
             UnityEngine.Object.DestroyImmediate(_gameObject);
+
+            if (!string.IsNullOrEmpty(_tempStreamingAssetsRoot) &&
+                Directory.Exists(_tempStreamingAssetsRoot))
+            {
+                Directory.Delete(_tempStreamingAssetsRoot, true);
+            }
         }
 
         [Test]
@@ -291,6 +301,98 @@ namespace Dance.Tests
                 _backendLauncher.StopBackend();
                 Directory.Delete(backendDirectory, true);
             }
+        }
+
+        [Test]
+        public void StartSong_ById_LoadsDefinitionChartAndJudgementInterval()
+        {
+            string root = CreateSongFiles("catalog_song", 250.0);
+            SongCatalog catalog = SongCatalog.Load(Path.Combine(
+                root,
+                SongCatalog.DefaultCatalogRelativePath));
+            _controller.ConfigureSongs(catalog, root);
+
+            DanceGameFlow flow = _controller.StartSong("CATALOG_SONG", _poseSource);
+
+            Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
+            Assert.That(flow.SongId, Is.EqualTo("catalog_song"));
+            Assert.That(flow.JudgementIntervalMs, Is.EqualTo(250.0));
+            Assert.That(_controller.CurrentSongDefinition.DisplayName, Is.EqualTo("目录歌曲"));
+            Assert.That(
+                _controller.CurrentVideoRelativePath,
+                Is.EqualTo("Songs/catalog_song/video.mp4"));
+            Assert.That(_controller.CurrentPoseSource, Is.SameAs(_poseSource));
+            Assert.That(_backendLauncher.IsRunning, Is.False);
+
+            _controller.StopSong();
+            Assert.That(_controller.CurrentSongDefinition, Is.Null);
+            Assert.That(_controller.CurrentVideoRelativePath, Is.Null);
+        }
+
+        [Test]
+        public void StartSong_ByIdWithUnknownId_DoesNotStartBackend()
+        {
+            string root = CreateSongFiles("catalog_song", 500.0);
+            _controller.ConfigureSongs(SongCatalog.Load(Path.Combine(
+                root,
+                SongCatalog.DefaultCatalogRelativePath)), root);
+
+            Assert.Throws<KeyNotFoundException>(() => _controller.StartSong("unknown", _poseSource));
+            Assert.That(_controller.CurrentSong, Is.Null);
+            Assert.That(_backendLauncher.IsRunning, Is.False);
+        }
+
+        [Test]
+        public void ConfigureSongs_WhileSongIsActive_Throws()
+        {
+            StartSong();
+            string root = CreateSongFiles("catalog_song", 500.0);
+            SongCatalog catalog = SongCatalog.Load(Path.Combine(
+                root,
+                SongCatalog.DefaultCatalogRelativePath));
+
+            Assert.Throws<InvalidOperationException>(() => _controller.ConfigureSongs(catalog, root));
+        }
+
+        private string CreateSongFiles(string songId, double judgementIntervalMs)
+        {
+            _tempStreamingAssetsRoot = Path.Combine(
+                Path.GetTempPath(),
+                "DanceGameControllerSongTests",
+                Guid.NewGuid().ToString("N"));
+            string songDirectory = Path.Combine(
+                _tempStreamingAssetsRoot,
+                "Songs",
+                songId);
+            Directory.CreateDirectory(songDirectory);
+            SongDefinition definition = new SongDefinition
+            {
+                SongId = songId,
+                DisplayName = "目录歌曲",
+                VideoRelativePath = $"Songs/{songId}/video.mp4",
+                ChartRelativePath = $"Songs/{songId}/chart.json",
+                JudgementIntervalMs = judgementIntervalMs
+            };
+            File.WriteAllText(
+                Path.Combine(_tempStreamingAssetsRoot, SongCatalog.DefaultCatalogRelativePath),
+                JsonConvert.SerializeObject(new { Songs = new[] { definition } }));
+            PoseFrame chartFrame = new PoseFrame(0.0);
+
+            for (int i = 0; i < PoseFrame.JointCount; i++)
+            {
+                chartFrame.SetJoint((JointId)i, new Vector2(0.5f, 0.5f), 1.0f);
+            }
+
+            File.WriteAllText(
+                Path.Combine(songDirectory, "chart.json"),
+                JsonUtility.ToJson(new ChartData { Frames = new[] { chartFrame } }));
+            return _tempStreamingAssetsRoot;
+        }
+
+        [Serializable]
+        private sealed class ChartData
+        {
+            public PoseFrame[] Frames;
         }
 
         private static int GetFreeUdpPort()

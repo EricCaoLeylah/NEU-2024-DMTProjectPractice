@@ -13,6 +13,13 @@
 - TODO: B13 记录摄像头镜像、坐标原点、站位和实机校准方法。
 - TODO: B23 说明 UDP 5055、视觉后端启动和常见问题排查。
 
+### 歌曲目录与谱面加载
+
+- 默认目录文件为 `Assets/StreamingAssets/Songs/catalog.json`，根节点为 `Songs` 数组。每首歌使用 `SongId`、`DisplayName`、`VideoRelativePath`、`ChartRelativePath`、`CoverRelativePath`、`Difficulty`、`JudgementIntervalMs` 字段；资源路径相对于 `StreamingAssets`。
+- 控制器通过 `StartSong(songId)` 加载目录和谱面。测试或自定义资源目录可先调用 `ConfigureSongs(catalog, streamingAssetsRoot)`；原有四参数 `StartSong` 入口继续用于假数据和底层联调。
+- JSON 谱面根节点为 `Frames` 数组，每帧复用 UDP 姿态字段：`CaptureTimeMs` 和含 12 个关节的 `Joints`。时间戳必须严格递增，坐标和置信度必须位于 0～1；旧字段 `timestamp_ms/points` 也可读取。
+- 当前 JSON 字段是临时实现约定，A 提供真实谱面后仍需共同确认格式、坐标原点和镜像方向。
+
 ## 测试与验收
 
 - TODO: B17 记录 EditMode、PlayMode 和真实视频集成测试命令。

@@ -56,7 +56,7 @@ namespace Dance.Editor
 
         private static void ConfigureCamera()
         {
-            Camera camera = Object.FindFirstObjectByType<Camera>();
+            Camera camera = Object.FindAnyObjectByType<Camera>();
 
             if (camera == null)
             {

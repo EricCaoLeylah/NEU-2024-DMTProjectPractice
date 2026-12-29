@@ -29,7 +29,7 @@ namespace Dance.Tests.PlayMode
                     new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;
 
-                demo = UnityEngine.Object.FindFirstObjectByType<FakeDanceDemo>();
+                demo = UnityEngine.Object.FindAnyObjectByType<FakeDanceDemo>();
                 Assert.That(demo, Is.Not.Null);
                 demo.StopDemo();
                 demo.PlayOnStart = false;

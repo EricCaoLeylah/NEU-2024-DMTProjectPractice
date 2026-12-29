@@ -53,6 +53,7 @@ namespace Dance.Gameplay
         public SongResult Result { get; private set; }
         public double CountdownRemainingMs { get; private set; }
         public double NextJudgementMs => _nextJudgementMs;
+        public double JudgementIntervalMs => _judgementIntervalMs;
 
         public event Action CountdownCompleted;
         public event Action SongStarted;
