@@ -23,7 +23,9 @@ namespace Dance.Gameplay
         private IReadOnlyList<PoseFrame> _referenceFrames;
         [SerializeField] private float _playerAspect = 1280.0f / 720.0f;
         private float _referenceAspect = 1.0f;
+        private bool _backendRequested;
 
+        public PoseSourceHealthMonitor PoseHealth { get; } = new PoseSourceHealthMonitor();
         public DanceGameFlow CurrentSong { get; private set; }
         public IPoseSource CurrentPoseSource => _poseSource;
         public SongResult LastResult { get; private set; }
@@ -47,6 +49,7 @@ namespace Dance.Gameplay
         public event Action<string> SongPlaybackFailed;
         public event Action<string> BackendStartupFailed;
         public event Action<SongResult> SongCompleted;
+        public event Action<PoseHealthStatus, string> PoseHealthChanged;
         public event Action SongPaused;
         public event Action SongResumed;
         public event Action ExitedToSongSelection;
@@ -60,6 +63,7 @@ namespace Dance.Gameplay
             InitializeVideo();
             _backendLauncher = GetComponent<VisionBackendLauncher>();
             _debugOverlay = GetComponent<PoseDebugOverlay>();
+            PoseHealth.StatusChanged += OnPoseHealthChanged;
 
             if (_debugOverlay != null)
             {
@@ -171,6 +175,8 @@ namespace Dance.Gameplay
 
             CurrentSongDefinition = null;
             _videoRelativePath = null;
+            _backendRequested = poseSource == null;
+            PoseHealth.Reset();
             ReferencePoseTimeline timeline = new ReferencePoseTimeline(
                 referenceFrames,
                 new BoneCosinePoseComparer(
@@ -212,6 +218,8 @@ namespace Dance.Gameplay
                 return;
             }
 
+            UpdatePoseHealth(deltaMs);
+
             if (CurrentSong.State == GameState.Countdown)
             {
                 CurrentSong.AdvanceCountdown(deltaMs);
@@ -226,6 +234,33 @@ namespace Dance.Gameplay
             {
                 CurrentSong.JudgeTo(Video.SongTimeMs);
             }
+        }
+
+        private void UpdatePoseHealth(double deltaMs)
+        {
+            UdpPoseSource udpSource = _poseSource as UdpPoseSource ??
+                (_poseSource as SmoothedPoseSource)?.InnerSource as UdpPoseSource;
+            bool? backendRunning = _backendRequested
+                ? _backendLauncher != null && _backendLauncher.IsRunning
+                : (bool?)null;
+            PoseHealth.Update(
+                deltaMs,
+                _poseSource?.Latest,
+                backendRunning,
+                udpSource?.InvalidPacketCount ?? 0);
+        }
+
+        private void OnPoseHealthChanged(PoseHealthStatus status)
+        {
+            PoseHealthChanged?.Invoke(status, PoseHealth.Message);
+
+            if (!PoseHealth.ShouldPause || CurrentSong == null)
+                return;
+
+            if (CurrentSong.State == GameState.Countdown ||
+                CurrentSong.State == GameState.WaitingForSong ||
+                CurrentSong.State == GameState.Playing)
+                PauseSong();
         }
 
         public void PauseSong()
@@ -345,7 +380,6 @@ namespace Dance.Gameplay
             ExitedToSongSelection?.Invoke();
         }
 
-        // TODO: B12 接入 PoseSourceHealthMonitor，处理首帧超时、姿态停滞和后端中途退出。
         public void StopSong()
         {
             if (CurrentSong != null)
@@ -360,6 +394,8 @@ namespace Dance.Gameplay
             _videoRelativePath = null;
             _referenceFrames = null;
             _referenceAspect = 1.0f;
+            _backendRequested = false;
+            PoseHealth.Reset();
 
             if (_songVideoPlayer != null)
             {
@@ -374,6 +410,8 @@ namespace Dance.Gameplay
 
         private void OnDestroy()
         {
+            PoseHealth.StatusChanged -= OnPoseHealthChanged;
+
             if (_songVideoPlayer != null)
             {
                 _songVideoPlayer.Prepared -= OnVideoPrepared;

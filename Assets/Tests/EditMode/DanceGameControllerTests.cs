@@ -475,6 +475,27 @@ namespace Dance.Tests
             }
         }
 
+        [Test]
+        public void Tick_StalledPose_PausesSongAndRaisesHealthEvent()
+        {
+            _poseSource.Advance(1000.0);
+            DanceGameFlow flow = StartSong();
+            typeof(DanceGameFlow)
+                .GetField("<State>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(flow, GameState.Playing);
+            _controller.PoseHealth.FrameTimeoutMs = 100.0;
+            PoseHealthStatus? reported = null;
+            _controller.PoseHealthChanged += (status, message) => reported = status;
+
+            _controller.Tick(50.0);
+            Assert.That(flow.State, Is.EqualTo(GameState.Playing));
+            _controller.Tick(100.0);
+
+            Assert.That(flow.State, Is.EqualTo(GameState.Paused));
+            Assert.That(_controller.PoseHealth.Status, Is.EqualTo(PoseHealthStatus.FrameStalled));
+            Assert.That(reported, Is.EqualTo(PoseHealthStatus.FrameStalled));
+        }
+
         private string CreateSongFiles(string songId, double judgementIntervalMs)
         {
             _tempStreamingAssetsRoot = Path.Combine(

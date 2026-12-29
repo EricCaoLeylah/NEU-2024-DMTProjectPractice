@@ -58,7 +58,6 @@ namespace Dance.Gameplay
             }
         }
 
-        // TODO: B12 将摄像头启动失败、运行中退出和恢复策略接入 PoseSourceHealthMonitor。
         // TODO: B20 验证 Release 包中的 Python 运行时、依赖和后端目录解析。
         public void StartBackend()
         {

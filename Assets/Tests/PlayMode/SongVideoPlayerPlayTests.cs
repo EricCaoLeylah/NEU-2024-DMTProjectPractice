@@ -40,6 +40,8 @@ namespace Dance.Tests.PlayMode
                 Assert.That(flow.State, Is.EqualTo(JustDanceGameFlow.GameFlowState.Lobby));
                 core = flow.coreController;
                 Assert.That(core, Is.Not.Null);
+                core.PoseHealth.FirstFrameTimeoutMs = 10000.0;
+                core.PoseHealth.FrameTimeoutMs = 10000.0;
 
                 FakePoseSource fakePose = new FakePoseSource(
                     new[] { CreatePose() },
