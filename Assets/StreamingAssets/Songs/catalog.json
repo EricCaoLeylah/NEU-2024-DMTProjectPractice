@@ -1,0 +1,13 @@
+{
+  "Songs": [
+    {
+      "SongId": "dance_01",
+      "DisplayName": "Dance 01",
+      "VideoRelativePath": "Songs/dance_01/dance_01.mp4",
+      "ChartRelativePath": "Songs/dance_01/dance_01.json",
+      "CoverRelativePath": "",
+      "Difficulty": "Normal",
+      "JudgementIntervalMs": 500.0
+    }
+  ]
+}
