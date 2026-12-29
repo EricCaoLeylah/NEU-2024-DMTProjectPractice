@@ -125,3 +125,8 @@ __pycache__/
 .vscode/
 Thumbs.db
 .DS_Store
+
+
+# DanceVision 本地舞蹈视频，单独分发
+/Assets/StreamingAssets/Songs/dance_01/dance_01.mp4
+/Assets/StreamingAssets/Songs/dance_01/dance_01.mp4.meta
