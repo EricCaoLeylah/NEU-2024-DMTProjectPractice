@@ -80,6 +80,8 @@ namespace Dance.Gameplay
             }
 
             Player.Stop();
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null) audio.Stop();
             Player.source = VideoSource.Url;
             Player.url = fullPath;
             _playWhenPrepared = true;
@@ -99,6 +101,8 @@ namespace Dance.Gameplay
             {
                 _playWhenPrepared = false;
                 Player.Play();
+                AudioSource audio = GetComponent<AudioSource>();
+                if (audio != null) audio.UnPause();
             }
         }
 
@@ -106,12 +110,16 @@ namespace Dance.Gameplay
         {
             _playWhenPrepared = false;
             Player.Pause();
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null) audio.Pause();
         }
 
         public void Stop()
         {
             _playWhenPrepared = false;
             Player.Stop();
+            AudioSource audio = GetComponent<AudioSource>();
+            if (audio != null) audio.Stop();
         }
 
         private void OnDestroy()

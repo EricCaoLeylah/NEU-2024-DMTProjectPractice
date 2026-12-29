@@ -29,6 +29,7 @@ namespace Dance.Gameplay
         public Songs.SongCatalog Catalog { get; private set; }
         public SongDefinition CurrentSongDefinition { get; private set; }
         public string CurrentVideoRelativePath => _videoRelativePath;
+        public IReadOnlyList<PoseFrame> CurrentReferenceFrames => _referenceFrames;
 
         public event Action<string> SongPlaybackFailed;
         public event Action<string> BackendStartupFailed;
@@ -105,7 +106,6 @@ namespace Dance.Gameplay
                 definition);
         }
 
-        // TODO: B08 与 C 的选歌、HUD、结算和错误提示 Prefab 对接，保持此低级别入口便于测试。
         public DanceGameFlow StartSong(
             string songId,
             string videoRelativePath,

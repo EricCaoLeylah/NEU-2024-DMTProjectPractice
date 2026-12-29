@@ -6,6 +6,7 @@
     "Dance.Input",
     "Dance.Scoring",
     "Dance.Gameplay",
+    "JustDanceLab.NeonDemo",
     "UnityEngine.TestRunner"
   ],
   "includePlatforms": [],

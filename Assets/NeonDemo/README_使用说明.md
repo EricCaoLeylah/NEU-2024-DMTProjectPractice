@@ -1,10 +1,12 @@
 # 选歌大厅 → 3 秒倒计时 → 跟跳 → 结算成绩单与本地排行榜
 
-> **当前最新：2026-12-29 第八轮整局流程。** 顶部“工具 → JustDanceLab → 一键搭建领舞小人演示场景”现在生成的是完整可玩的 1080×1920 竖屏 UI 演示：先进入选歌大厅，选择曲目，经过 3 秒倒计时进入带全屏视频背景的领舞跟跳，结束后展示完整成绩单并保存本地排行榜。前七轮的领舞小人、总分五星窄条、顶部灵动评语、六档结算、满分特效和二维遮挡全部保留。
+> **核心集成更新（2026-12-29）**：`CoachCueDemo.unity` 默认开启 `useCoreGameplay`，读取 `StreamingAssets/Songs/catalog.json`，由 `DanceGameController` 接管 UDP、视频时钟、评分和 PlayerPrefs 排行榜。假数据演示仍可通过关闭此开关恢复。
+>
+> **UI 演示：2026-12-29 第八轮整局流程。** 顶部“工具 → JustDanceLab → 一键搭建领舞小人演示场景”现在生成的是完整可玩的 1080×1920 竖屏 UI 演示：先进入选歌大厅，选择曲目，经过 3 秒倒计时进入带全屏视频背景的领舞跟跳，结束后展示完整成绩单并保存本地排行榜。前七轮的领舞小人、总分五星窄条、顶部灵动评语、六档结算、满分特效和二维遮挡全部保留。
 >
 > **最新界面调整（2026-12-29）**：①旧版“一键搭建霓虹骨架演示场景”菜单、旧场景和旧生成资源已删除；②跟跳/结算顶部的灵动岛评语恢复英文 `MOVE RATING` / `MISS / KEEP GOING / FAIR / GOOD / GREAT / EXCELLENT`；③跟跳界面的更换视频按钮与 `O` 快捷键已移除，固定使用内置示例视频；④倒计时数字改为正体粗体，不再倾斜。
 >
-> **范围说明**：三首内置演示曲共用同一段 8 秒示例视频/音轨，封面、歌名、BPM、难度和成绩都是内置演示设定；分数由现有 `PoseMatchEvaluator` 对演示姿态逐样本计算，**不是实际歌曲、真实动作识别或真实谱面/排行榜**。真实谱面、Python/UDP 和 VideoPlayer 时钟同步仍需接入。
+> **演示范围说明**：关闭 `useCoreGameplay` 时，三首内置演示曲共用同一段 8 秒示例视频/音轨，封面、歌名、BPM、难度和成绩都是内置演示设定；分数由 `PoseMatchEvaluator` 对演示姿态逐样本计算。开启真实核心模式后，歌曲、姿态、评分、视频时钟与排行榜均由 `DanceGameController` 提供。
 >
 > **界面语言**：大厅、倒计时、结算成绩单、排行榜已中文化；顶部评语继续使用原英文评语；歌名、`S/A/B/C` 评级、BPM、键位名称保留英文风格。视频画面里烧录的英文属于内置示例片，暂未改。
 
@@ -162,11 +164,13 @@
 - **Max Texture Long Edge**：视频 RenderTexture 最长边上限，默认 `3840`。
 - **Start Playback**：生成器设为关闭，由倒计时结束后的流程调用 `Replay()` 才播放。
 
-### 现在还没有接上的部分
+### 真实核心接入
 
-第八轮已经补上选歌大厅、3 秒倒计时、完整结算成绩单、本地 JSON 排行榜和重复挑战闭环（使用演示数据）；但下面这些真实接入仍未完成：
-
-这次只做了“整块屏幕能播放导入视频 + 声音/暂停/重播/换片”。领舞提示条的时间轴、打星演示仍由 `CoachCueDemoAnimator` 和 `StarRatingDemoAnimator` 的演示时钟驱动，**还没有和视频时间同步，也没有用视频自动生成真实谱面**。后续用 `GetComponent<VideoPlayer>().time`（或由 `FullscreenVideoBackdrop` 暴露的播放器）给 `CoachCueStrip.SetTime(...)` 和评分窗口喂时间即可。本次验证的是编辑器里的 Game 视图和真实 VideoPlayer，尚未制作 Windows 安装包或独占全屏切换。
+- `JustDanceGameFlow.useCoreGameplay=true` 时关闭 `CoachCueDemoAnimator` 和 `StarRatingDemoAnimator`，使用正式曲库与核心控制器。
+- `PoseFrame` 的毫秒时间戳转换为 `CoachCueChart` 的秒，并按判定间隔抽样给 `CoachCueStrip`；每帧使用共享 `VideoPlayer.time` 驱动提示条。
+- 核心 `PoseJudgement.Similarity` 驱动顶部评语，核心累计分驱动左侧总分；结算将 `SongResult` 转为 UI 成绩单。
+- 正式模式只读核心 `LocalLeaderboard`，不写演示排行榜。`FullscreenVideoBackdrop` 负责画面显示，`SongVideoPlayer` 负责播放控制与时钟，两者共享同一个 `VideoPlayer`。
+- 已通过真实 `dance_01.mp4` 加假姿态的 PlayMode 测试，覆盖开赛、非零视频时钟、暂停、继续和退出清理；完整曲终、音频听感与 Windows 发布仍需验收。
 
 ## 左侧整轮总分 UI + 顶部即时/结算评语
 
@@ -252,7 +256,7 @@ CoachCueChart
 - `Runtime/RatingIslandWidget.cs`：顶部独立评语灵动岛的缩放、外发光、文字回弹与星屑动画；主评语粗斜体、渐变与 TMP 发光材质；新增 `PlaySettlementPulse()` 让结算时顶部再轻弹一次。
 - `Runtime/FullscreenVideoBackdrop.cs`：全屏视频层；VideoPlayer + RenderTexture 等比铺满裁切、默认 VideoClip / 外部文件 URL 播放、循环、暂停 / 重播 / 键盘快捷键、Windows 文件选择框、上选文件记忆、左上角按钮与状态提示。
 - `Runtime/StarRatingDemoAnimator.cs`：演示用 T-Pose 与旋转实时姿态；`roundDuration=10f`、每 0.08s 中点采样共 125 个。`alternateFullScoreRound=true` 时第 1 轮为满分展示轮（`fullScoreRoundMaxRotation=4°`，真实评出 100 分 / 5 星，触发满分特效），第 2 轮为常规轮（`maxRotation=55°`，约 7.8s 到 4 星、约 9.8s 到 5 星，结算 92 分 / 5 星，只播放五星普通档），两轮交替；每轮停留 4 秒。`allowTierPreview=true` 时主键盘 1～6 分别以示例分数预览 0～5 星六档，`tierPreviewHold=4.2s` 后恢复自动轮；接真实数据后禁用。
-- `Runtime/JustDanceGameFlow.cs`：第八轮新增的整局流程控制器（大厅 → 倒计时 → 跟跳 → 成绩单）；绑定三首演示曲配置、控制 HUD/视频控件可见性、保存成绩并填成绩单与排行榜。`StartManagedRound` 与 `BeginManagedTimeline` 让现有演示驱动受控只跑一轮；正式接入真实数据时可保留大厅/倒计时/成绩单/排行榜外壳，替换中间驱动。
+- `Runtime/JustDanceGameFlow.cs`：整局流程控制器（大厅 → 倒计时 → 跟跳 → 成绩单）；真实核心模式下读取正式曲库，连接 UDP、视频时钟、核心评分和核心排行榜；关闭 `useCoreGameplay` 时保留三首内置演示曲及 `StartManagedRound` / `BeginManagedTimeline` 演示驱动。
 - `Runtime/DanceLeaderboard.cs`：本地 JSON 排行榜数据层（`DanceRunResult`、`DanceLeaderboard`）；每首排序/保留最多 50 条，`Add` 写入并返回名次，`BestScore`/`GetTop`/`ClearAll`；评级 S/A/B/C 与总分行星规则。
 - `Editor/GameFlowUiBuilder.cs`：程序化生成大厅、倒计时、成绩单、独立排行榜四套界面，以及 `FlowRounded/FlowGlow/FlowRing/FlowBackdrop/FlowCover_*.png`；创建 `JustDanceGameFlow` 并绑定所有控件、三首演示曲与封面。不依赖 DOTween。
 - `Editor/ChineseFontAssetBuilder.cs`：从 `Fonts/NotoSansSC-Regular.ttf` 生成/更新 `CoachGenerated/NotoSansSC SDF.asset`，预烘焙当前全部界面字符并输出 Distance Field 材质；字体和 OFL 许可在 `Assets/NeonDemo/Fonts/`。

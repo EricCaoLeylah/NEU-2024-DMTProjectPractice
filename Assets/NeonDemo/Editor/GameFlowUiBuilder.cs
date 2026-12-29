@@ -58,6 +58,7 @@ namespace JustDanceLab.NeonDemo.EditorTools
             JustDanceGameFlow flow = flowGo.AddComponent<JustDanceGameFlow>();
             flow.videoBackdrop = video;
             flow.cueDemo = cueDemo;
+            flow.cueStrip = strip;
             flow.starDemo = starDemo;
             flow.starWidget = starWidget;
             flow.ratingIsland = ratingIsland;
@@ -69,6 +70,7 @@ namespace JustDanceLab.NeonDemo.EditorTools
             flow.songCovers = new[] { cover0, cover1, cover2 };
             flow.countdownSeconds = 3f;
             if (video != null) video.startPlayback = false;
+            Dance.Editor.DanceProjectScaffolding.ConfigureCoreUi(flow);
 
             BuildLobby(flow, flowGo.transform, uiLayer, font, rounded, glow, backdrop, star);
             BuildCountdown(flow, flowGo.transform, uiLayer, font, rounded, glow, ring, backdrop);

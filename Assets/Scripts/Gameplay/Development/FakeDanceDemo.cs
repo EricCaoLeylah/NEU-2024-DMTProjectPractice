@@ -86,7 +86,6 @@ namespace Dance.Gameplay.Development
             Tick(Time.deltaTime * 1000.0);
         }
 
-        // TODO: B08 将此处作为 C 的正式 UI 事件对接示例。
         public void StartDemo()
         {
             ValidateConfiguration();

@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
+using Dance.Contracts;
+using Dance.Gameplay;
+using Dance.Gameplay.Songs;
+using Dance.Scoring;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace JustDanceLab.NeonDemo
 {
@@ -36,8 +41,8 @@ namespace JustDanceLab.NeonDemo
     }
 
     /// <summary>
-    /// 第五步整局流程：选歌大厅 → 3 秒倒计时 → 跟跳（沿用现有演示数据与评分器）→ 完整结算成绩单 → 本地排行榜。
-    /// 真实 UDP/谱面/评分接入时，可保留大厅、倒计时、成绩单、排行榜外壳，把中间的演示驱动替换为真实数据源。
+    /// 整局流程：选歌大厅 → 倒计时 → 跟跳 → 结算成绩单 → 本地排行榜。
+    /// useCoreGameplay 开启时使用正式曲库、UDP、核心评分与核心排行榜；关闭时保留内置演示。
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     [DisallowMultipleComponent]
@@ -54,6 +59,7 @@ namespace JustDanceLab.NeonDemo
         [Header("现有 HUD / 演示驱动（一键生成自动绑定）")]
         public FullscreenVideoBackdrop videoBackdrop;
         public CoachCueDemoAnimator cueDemo;
+        public CoachCueStrip cueStrip;
         public StarRatingDemoAnimator starDemo;
         public StarRatingWidget starWidget;
         public RatingIslandWidget ratingIsland;
@@ -61,6 +67,11 @@ namespace JustDanceLab.NeonDemo
         public GameObject cueViewport;
         public GameObject starRailRoot;
         public GameObject ratingIslandRoot;
+
+        [Header("真实核心（启用后关闭演示驱动）")]
+        public bool useCoreGameplay;
+        public DanceGameController coreController;
+        public IPoseSource CorePoseSource { get; set; }
 
         [Header("歌曲与流程")]
         public GameFlowSong[] songs = Array.Empty<GameFlowSong>();
@@ -147,6 +158,7 @@ namespace JustDanceLab.NeonDemo
 
         readonly Dictionary<string, Color> gradeColors = new Dictionary<string, Color>();
         DanceLeaderboard leaderboard;
+        DanceGameFlow coreFlow;
         bool initialised;
         float countdownStartedAt;
         float resultStartedAt;
@@ -169,6 +181,12 @@ namespace JustDanceLab.NeonDemo
 
         void Start()
         {
+            if (useCoreGameplay && !InitializeCoreMode())
+            {
+                enabled = false;
+                return;
+            }
+
             if (songs == null || songs.Length == 0)
             {
                 Debug.LogError("[JustDanceFlow] 没有配置演示曲目，流程无法启动。");
@@ -199,7 +217,154 @@ namespace JustDanceLab.NeonDemo
             initialised = true;
             EnterLobby();
             Debug.Log("[JustDanceFlow] READY state=Lobby songs=" + songs.Length +
-                      " leaderboard=" + leaderboard.FilePath + " countdown=" + countdownSeconds.ToString("F2"));
+                      " leaderboard=" + leaderboard.FilePath + " countdown=" + countdownSeconds.ToString("F2") +
+                      " core=" + useCoreGameplay);
+        }
+
+        bool InitializeCoreMode()
+        {
+            if (coreController == null)
+            {
+                Debug.LogError("[JustDanceFlow] 真实核心模式缺少 DanceGameController。");
+                return false;
+            }
+
+            try
+            {
+                SongCatalog catalog = SongCatalog.LoadFromStreamingAssets();
+                coreController.ConfigureSongs(catalog, Application.streamingAssetsPath);
+                songs = BuildCoreSongs(catalog);
+                if (videoBackdrop != null)
+                {
+                    videoBackdrop.defaultClip = null;
+                    videoBackdrop.loop = false;
+                    videoBackdrop.rememberLastFile = false;
+                    videoBackdrop.startPlayback = false;
+                    videoBackdrop.inputEnabled = false;
+                }
+                coreController.SongPlaybackFailed += OnCoreFailure;
+                coreController.BackendStartupFailed += OnCoreFailure;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[JustDanceFlow] 正式曲库初始化失败: " + exception.Message);
+                return false;
+            }
+        }
+
+        GameFlowSong[] BuildCoreSongs(SongCatalog catalog)
+        {
+            GameFlowSong[] templates = songs;
+            GameFlowSong[] result = new GameFlowSong[catalog.Songs.Count];
+
+            for (int i = 0; i < catalog.Songs.Count; i++)
+            {
+                SongDefinition definition = catalog.Songs[i];
+                GameFlowSong template = templates != null && templates.Length > 0
+                    ? templates[i % templates.Length]
+                    : new GameFlowSong();
+                string chartPath = SongCatalog.ResolveAssetPath(
+                    Application.streamingAssetsPath,
+                    definition.ChartRelativePath);
+                IReadOnlyList<PoseFrame> frames = PoseChartLoader.Load(chartPath);
+                double durationMs = frames[frames.Count - 1].CaptureTimeMs;
+                TimeSpan duration = TimeSpan.FromMilliseconds(durationMs);
+                result[i] = new GameFlowSong
+                {
+                    id = definition.SongId,
+                    title = definition.DisplayName,
+                    artist = "标准动作谱面",
+                    difficulty = definition.Difficulty,
+                    bpm = "LIVE",
+                    durationLabel = (int)duration.TotalMinutes + ":" + duration.Seconds.ToString("00"),
+                    primaryColor = template.primaryColor,
+                    secondaryColor = template.secondaryColor
+                };
+            }
+
+            return result;
+        }
+
+        public static CoachCueChart ToCueChart(
+            IReadOnlyList<PoseFrame> frames,
+            double sampleIntervalMs,
+            float aspect)
+        {
+            if (frames == null) throw new ArgumentNullException(nameof(frames));
+            if (frames.Count == 0) throw new ArgumentException("At least one frame is required.", nameof(frames));
+            if (sampleIntervalMs <= 0.0) throw new ArgumentOutOfRangeException(nameof(sampleIntervalMs));
+
+            List<CoachKeyframe> keyframes = new List<CoachKeyframe>();
+            double lastTimeMs = frames[frames.Count - 1].CaptureTimeMs;
+
+            for (double timeMs = 0.0; timeMs <= lastTimeMs; timeMs += sampleIntervalMs)
+            {
+                PoseFrame nearest = frames[0];
+
+                for (int i = 1; i < frames.Count; i++)
+                {
+                    if (Math.Abs(frames[i].CaptureTimeMs - timeMs) >=
+                        Math.Abs(nearest.CaptureTimeMs - timeMs)) break;
+                    nearest = frames[i];
+                }
+
+                bool hasReliableJoint = false;
+                foreach (PoseJoint joint in nearest.Joints)
+                    if (joint.Confidence >= 0.5f) hasReliableJoint = true;
+                if (!hasReliableJoint) continue;
+
+                Joint[] joints = new Joint[PoseFrame.JointCount];
+                for (int i = 0; i < joints.Length; i++)
+                {
+                    PoseJoint joint = nearest.Joints[i];
+                    joints[i] = new Joint(joint.Position.x, joint.Position.y, joint.Confidence);
+                }
+
+                keyframes.Add(new CoachKeyframe
+                {
+                    time = (float)(nearest.CaptureTimeMs / 1000.0),
+                    joints = joints
+                });
+            }
+
+            return new CoachCueChart { aspect = aspect, keyframes = keyframes.ToArray() };
+        }
+
+        public static DanceRunResult ToRunResult(SongResult result, string songTitle)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            int score = Mathf.Clamp(Mathf.RoundToInt(result.Accuracy * 100f), 0, 100);
+            return new DanceRunResult
+            {
+                runId = result.SongId + "_" + result.CompletedAtUtcTicks,
+                songId = result.SongId,
+                songTitle = songTitle,
+                score = score,
+                stars = DanceLeaderboard.StarsForScore(score),
+                grade = string.IsNullOrEmpty(result.Rank)
+                    ? DanceLeaderboard.GradeForScore(score)
+                    : result.Rank,
+                maxCombo = result.MaxCombo,
+                perfectCount = result.PerfectCount,
+                goodCount = result.GoodCount,
+                okCount = result.OkCount,
+                missCount = result.MissCount,
+                playedAt = new DateTime(result.CompletedAtUtcTicks, DateTimeKind.Utc)
+                    .ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
+                playedAtTicks = result.CompletedAtUtcTicks,
+                demo = false
+            };
+        }
+
+        public static float CalculateScoreProgress(
+            int totalScore,
+            double durationMs,
+            double judgementIntervalMs)
+        {
+            if (durationMs <= 0.0 || judgementIntervalMs <= 0.0) return 0f;
+            int judgementCount = (int)Math.Floor(durationMs / judgementIntervalMs) + 1;
+            return Mathf.Clamp01(totalScore / (float)(judgementCount * 100));
         }
 
         void BindButtons()
@@ -248,6 +413,12 @@ namespace JustDanceLab.NeonDemo
             }
             else if (State == GameFlowState.Countdown)
             {
+                if (useCoreGameplay)
+                {
+                    UpdateCoreCountdown();
+                    return;
+                }
+
                 float elapsed = now - countdownStartedAt;
                 float seconds = Mathf.Max(0.5f, countdownSeconds);
                 if (elapsed >= seconds)
@@ -262,6 +433,12 @@ namespace JustDanceLab.NeonDemo
             }
             else if (State == GameFlowState.Dancing)
             {
+                if (useCoreGameplay)
+                {
+                    UpdateCoreDance(now);
+                    return;
+                }
+
                 if (waitingForVideoStart && videoBackdrop != null && videoBackdrop.HasPlayableVideo)
                 {
                     videoBackdrop.Replay();
@@ -273,6 +450,49 @@ namespace JustDanceLab.NeonDemo
             else if (State == GameFlowState.Results)
             {
                 AnimateResults(now);
+            }
+        }
+
+        void UpdateCoreCountdown()
+        {
+            if (coreFlow == null || coreController.CurrentSong == null)
+            {
+                AbortToLobby();
+                return;
+            }
+
+            if (coreFlow.State == GameState.Playing)
+            {
+                BeginDance();
+                return;
+            }
+
+            float seconds = Mathf.Max(0.5f, countdownSeconds);
+            CountdownRemaining = (float)(coreFlow.CountdownRemainingMs / 1000.0);
+            UpdateCountdownVisual(seconds - CountdownRemaining, seconds);
+            if (coreFlow.State == GameState.WaitingForSong)
+                SetText(countdownHintLabel, "等待摄像头与视频就绪");
+        }
+
+        void UpdateCoreDance(float now)
+        {
+            if (coreFlow == null) return;
+
+            if (coreFlow.State == GameState.Completed)
+            {
+                FinishDance(now);
+                return;
+            }
+
+            SongVideoPlayer songVideo = coreController.GetComponent<SongVideoPlayer>();
+            if (cueStrip != null && songVideo != null)
+                cueStrip.SetTime((float)(songVideo.SongTimeMs / 1000.0));
+            if (starWidget != null && songVideo != null)
+            {
+                starWidget.ShowTotalScore(CalculateScoreProgress(
+                    coreFlow.Score.TotalScore,
+                    songVideo.DurationMs,
+                    coreFlow.JudgementIntervalMs));
             }
         }
 
@@ -296,6 +516,20 @@ namespace JustDanceLab.NeonDemo
             else if (State == GameFlowState.Dancing)
             {
                 if (kb.escapeKey.wasPressedThisFrame) AbortToLobby();
+                if (useCoreGameplay && coreController != null && coreFlow != null)
+                {
+                    if (kb.spaceKey.wasPressedThisFrame)
+                    {
+                        if (coreFlow.State == GameState.Paused) coreController.ResumeSong();
+                        else if (coreFlow.State == GameState.Playing) coreController.PauseSong();
+                    }
+                    if (kb.rKey.wasPressedThisFrame)
+                    {
+                        coreController.RestartSong();
+                        SubscribeCoreFlow(coreController.CurrentSong);
+                        EnterCountdown();
+                    }
+                }
             }
             else if (State == GameFlowState.Results)
             {
@@ -325,24 +559,63 @@ namespace JustDanceLab.NeonDemo
         public void StartSelectedSong()
         {
             if (!initialised || State != GameFlowState.Lobby || IsLeaderboardOpen) return;
-            EnterCountdown();
+            if (useCoreGameplay) StartCoreSong();
+            else EnterCountdown();
         }
 
         public void ReplaySelectedSong()
         {
             if (!initialised || State != GameFlowState.Results) return;
-            EnterCountdown();
+            if (useCoreGameplay) StartCoreSong();
+            else EnterCountdown();
+        }
+
+        void StartCoreSong()
+        {
+            try
+            {
+                SubscribeCoreFlow(coreController.StartSong(CurrentSong.id, CorePoseSource));
+                EnterCountdown();
+            }
+            catch (Exception exception)
+            {
+                OnCoreFailure(exception.Message);
+            }
+        }
+
+        void SubscribeCoreFlow(DanceGameFlow flow)
+        {
+            if (coreFlow != null) coreFlow.Judged -= OnCoreJudged;
+            coreFlow = flow;
+            if (coreFlow != null) coreFlow.Judged += OnCoreJudged;
+        }
+
+        void OnCoreJudged(PoseJudgement judgement)
+        {
+            if (ratingIsland != null) ratingIsland.ShowScore(judgement.Similarity);
+        }
+
+        void OnCoreFailure(string message)
+        {
+            Debug.LogError("[JustDanceFlow] 核心运行失败: " + message);
+            if (coreController != null) coreController.ExitToSongSelection();
+            SubscribeCoreFlow(null);
+            EnterLobby();
         }
 
         public void BackToLobby()
         {
             if (!initialised) return;
+            if (useCoreGameplay && coreController != null) coreController.ExitToSongSelection();
+            SubscribeCoreFlow(null);
             EnterLobby();
         }
 
         public void AbortToLobby()
         {
             if (!initialised || State != GameFlowState.Dancing) return;
+            if (useCoreGameplay && coreController != null) coreController.ExitToSongSelection();
+            SubscribeCoreFlow(null);
             if (starDemo != null) starDemo.enabled = false;
             if (cueDemo != null) cueDemo.enabled = false;
             PauseVideoIfPlaying();
@@ -469,6 +742,34 @@ namespace JustDanceLab.NeonDemo
             SetActive(resultRoot, false);
             SetActive(leaderboardRoot, false);
             ShowDanceHud();
+
+            if (useCoreGameplay)
+            {
+                if (videoBackdrop != null)
+                {
+                    videoBackdrop.inputEnabled = false;
+                    SetVideoControlsVisible(false);
+                }
+                if (starWidget != null) starWidget.ResetForNewRound();
+                if (cueStrip != null)
+                {
+                    VideoPlayer player = videoBackdrop != null
+                        ? videoBackdrop.GetComponent<VideoPlayer>()
+                        : null;
+                    float aspect = player != null && player.height > 0
+                        ? player.width / (float)player.height
+                        : 0.75f;
+                    cueStrip.SetChart(ToCueChart(
+                        coreController.CurrentReferenceFrames,
+                        coreFlow.JudgementIntervalMs,
+                        aspect));
+                    cueStrip.SetTime(0f);
+                }
+                ClearSelection();
+                Debug.Log("[JustDanceFlow] CORE_DANCE_BEGIN song=" + CurrentSong.id);
+                return;
+            }
+
             if (videoBackdrop != null)
             {
                 videoBackdrop.inputEnabled = true;
@@ -497,38 +798,56 @@ namespace JustDanceLab.NeonDemo
 
         void FinishDance(float now)
         {
-            if (State != GameFlowState.Dancing || starDemo == null) return;
+            if (State != GameFlowState.Dancing) return;
 
             GameFlowSong song = CurrentSong;
-            float final01 = Mathf.Clamp01(starDemo.LastTotalScore01);
-            int score = Mathf.Clamp(Mathf.RoundToInt(final01 * 100f), 0, 100);
-            int stars = DanceLeaderboard.StarsForScore(score);
-            string grade = DanceLeaderboard.GradeForScore(score);
-            int oldBest = leaderboard.BestScore(song.id);
+            DanceRunResult entry;
 
-            DanceRunResult entry = new DanceRunResult
+            if (useCoreGameplay)
             {
-                runId = Guid.NewGuid().ToString("N"),
-                songId = song.id,
-                songTitle = song.title,
-                score = score,
-                stars = stars,
-                grade = grade,
-                maxCombo = starDemo.LastMaxCombo,
-                perfectCount = starDemo.LastPerfectCount,
-                goodCount = starDemo.LastGoodCount,
-                okCount = starDemo.LastOkCount,
-                missCount = starDemo.LastMissCount,
-                playedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-                playedAtTicks = DateTime.Now.Ticks,
-                demo = true
-            };
+                SongResult coreResult = coreController.LastResult;
+                if (coreResult == null) return;
+                entry = ToRunResult(coreResult, song.title);
+                LastRank = coreController.Leaderboard.Count + 1;
+                for (int i = 0; i < coreController.Leaderboard.Count; i++)
+                {
+                    if (coreController.Leaderboard[i].CompletedAtUtcTicks == coreResult.CompletedAtUtcTicks)
+                    {
+                        LastRank = i + 1;
+                        break;
+                    }
+                }
+                LastWasNewBest = LastRank == 1;
+            }
+            else
+            {
+                if (starDemo == null) return;
+                float final01 = Mathf.Clamp01(starDemo.LastTotalScore01);
+                int score = Mathf.Clamp(Mathf.RoundToInt(final01 * 100f), 0, 100);
+                int oldBest = BestScoreForSong(song.id);
+                entry = new DanceRunResult
+                {
+                    runId = Guid.NewGuid().ToString("N"),
+                    songId = song.id,
+                    songTitle = song.title,
+                    score = score,
+                    stars = DanceLeaderboard.StarsForScore(score),
+                    grade = DanceLeaderboard.GradeForScore(score),
+                    maxCombo = starDemo.LastMaxCombo,
+                    perfectCount = starDemo.LastPerfectCount,
+                    goodCount = starDemo.LastGoodCount,
+                    okCount = starDemo.LastOkCount,
+                    missCount = starDemo.LastMissCount,
+                    playedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                    playedAtTicks = DateTime.Now.Ticks,
+                    demo = true
+                };
+                LastRank = leaderboard.Add(entry);
+                LastWasNewBest = entry.score > oldBest;
+            }
 
             LastResult = entry;
-            LastRank = leaderboard.Add(entry);
-            LastWasNewBest = entry.score > oldBest;
-
-            starDemo.enabled = false;
+            if (starDemo != null) starDemo.enabled = false;
             if (cueDemo != null) cueDemo.enabled = false;
             SetActive(cueBackdrop, false);
             SetActive(cueViewport, false);
@@ -537,6 +856,21 @@ namespace JustDanceLab.NeonDemo
             if (videoBackdrop != null) videoBackdrop.inputEnabled = false;
             PauseVideoIfPlaying();
             SetVideoControlsVisible(false);
+
+            if (useCoreGameplay)
+            {
+                float final01 = entry.score / 100f;
+                if (starWidget != null)
+                {
+                    starWidget.ShowTotalScore(final01);
+                    starWidget.PlaySettlementEffect();
+                }
+                if (ratingIsland != null)
+                {
+                    ratingIsland.ShowScore(final01);
+                    ratingIsland.PlaySettlementPulse();
+                }
+            }
 
             State = GameFlowState.Results;
             resultStartedAt = now;
@@ -547,10 +881,10 @@ namespace JustDanceLab.NeonDemo
             PopulateResults();
             ClearSelection();
 
-            Debug.Log("[JustDanceFlow] RUN_FINAL song=" + song.id + " score=" + score + " stars=" + stars +
-                      " grade=" + grade + " perfect=" + entry.perfectCount + " good=" + entry.goodCount +
+            Debug.Log("[JustDanceFlow] RUN_FINAL song=" + song.id + " score=" + entry.score + " stars=" + entry.stars +
+                      " grade=" + entry.grade + " perfect=" + entry.perfectCount + " good=" + entry.goodCount +
                       " ok=" + entry.okCount + " miss=" + entry.missCount + " maxCombo=" + entry.maxCombo +
-                      " rank=" + LastRank + " newBest=" + LastWasNewBest);
+                      " rank=" + LastRank + " newBest=" + LastWasNewBest + " core=" + useCoreGameplay);
         }
 
         void PopulateResults()
@@ -566,7 +900,7 @@ namespace JustDanceLab.NeonDemo
             SetText(resultGradeLabel, entry.grade);
             SetText(resultScoreLabel, entry.score.ToString());
             SetText(resultNewBestLabel, "刷新个人最佳");
-            SetText(resultRankLabel, "第 " + LastRank + " 名  ·  " + LocalRunsLabel(leaderboard.CountForSong(song.id)));
+            SetText(resultRankLabel, "第 " + LastRank + " 名  ·  " + LocalRunsLabel(RunCountForSong(song.id)));
             SetText(resultMaxComboLabel, "最大连击   " + entry.maxCombo);
             SetText(resultLeaderboardTitle, "最高分榜  ·  " + song.title);
             SetActive(resultNewBestLabel != null ? resultNewBestLabel.gameObject : null, LastWasNewBest);
@@ -602,7 +936,7 @@ namespace JustDanceLab.NeonDemo
             }
 
             Color accent = song.primaryColor;
-            List<DanceRunResult> top = leaderboard.GetTop(song.id, 5);
+            List<DanceRunResult> top = GetTopRuns(song.id, 5);
             bool currentInTop = false;
             if (resultRows != null)
             {
@@ -655,11 +989,11 @@ namespace JustDanceLab.NeonDemo
             if (lobbyHeroGlow != null) lobbyHeroGlow.color = WithAlpha(primary, 0.16f);
             if (lobbyCoverGlow != null) lobbyCoverGlow.color = WithAlpha(primary, 0.22f);
 
-            int best = leaderboard != null ? leaderboard.BestScore(song.id) : -1;
+            int best = leaderboard != null ? BestScoreForSong(song.id) : -1;
             int bestStars = best >= 0 ? DanceLeaderboard.StarsForScore(best) : 0;
             SetText(lobbyBestScoreLabel, best >= 0 ? best.ToString() : "--");
             SetText(lobbyBestMetaLabel, best >= 0
-                ? "评级 " + DanceLeaderboard.GradeForScore(best) + "  ·  " + LocalRunsLabel(leaderboard.CountForSong(song.id))
+                ? "评级 " + DanceLeaderboard.GradeForScore(best) + "  ·  " + LocalRunsLabel(RunCountForSong(song.id))
                 : "暂无本地成绩");
             if (lobbyBestStars != null)
             {
@@ -674,7 +1008,7 @@ namespace JustDanceLab.NeonDemo
             for (int i = 0; i < lobbyTrackButtons.Length && i < songs.Length; i++)
             {
                 GameFlowSong item = songs[i];
-                int itemBest = leaderboard != null ? leaderboard.BestScore(item.id) : -1;
+                int itemBest = leaderboard != null ? BestScoreForSong(item.id) : -1;
                 if (lobbyTrackTitles != null && i < lobbyTrackTitles.Length)
                     SetText(lobbyTrackTitles[i], item.title);
                 if (lobbyTrackDifficultyLabels != null && i < lobbyTrackDifficultyLabels.Length)
@@ -697,6 +1031,8 @@ namespace JustDanceLab.NeonDemo
                 if (lobbyTrackOutlines != null && i < lobbyTrackOutlines.Length && lobbyTrackOutlines[i] != null)
                     lobbyTrackOutlines[i].color = selected ? WithAlpha(primary, 0.95f) : new Color(1f, 1f, 1f, 0.12f);
             }
+            for (int i = songs.Length; i < lobbyTrackButtons.Length; i++)
+                if (lobbyTrackButtons[i] != null) lobbyTrackButtons[i].gameObject.SetActive(false);
         }
 
         void RefreshLeaderboard()
@@ -729,9 +1065,11 @@ namespace JustDanceLab.NeonDemo
                     if (leaderboardTabBackgrounds != null && i < leaderboardTabBackgrounds.Length && leaderboardTabBackgrounds[i] != null)
                         leaderboardTabBackgrounds[i].color = selected ? WithAlpha(primary, 0.22f) : new Color(1f, 1f, 1f, 0.04f);
                 }
+                for (int i = songs.Length; i < leaderboardTabButtons.Length; i++)
+                    if (leaderboardTabButtons[i] != null) leaderboardTabButtons[i].gameObject.SetActive(false);
             }
 
-            List<DanceRunResult> top = leaderboard != null ? leaderboard.GetTop(song.id, 5) : new List<DanceRunResult>();
+            List<DanceRunResult> top = leaderboard != null ? GetTopRuns(song.id, 5) : new List<DanceRunResult>();
             SetActive(leaderboardEmptyLabel != null ? leaderboardEmptyLabel.gameObject : null, top.Count == 0);
             if (leaderboardRows != null)
             {
@@ -745,6 +1083,33 @@ namespace JustDanceLab.NeonDemo
                         row.root.SetActive(false);
                 }
             }
+        }
+
+        List<DanceRunResult> GetTopRuns(string songId, int maxCount)
+        {
+            if (!useCoreGameplay)
+                return leaderboard != null
+                    ? leaderboard.GetTop(songId, maxCount)
+                    : new List<DanceRunResult>();
+
+            IReadOnlyList<SongResult> coreResults = coreController.LoadLeaderboard(songId);
+            List<DanceRunResult> result = new List<DanceRunResult>();
+            for (int i = 0; i < coreResults.Count && i < maxCount; i++)
+                result.Add(ToRunResult(coreResults[i], songTitle: null));
+            return result;
+        }
+
+        int BestScoreForSong(string songId)
+        {
+            List<DanceRunResult> top = GetTopRuns(songId, 1);
+            return top.Count > 0 ? top[0].score : -1;
+        }
+
+        int RunCountForSong(string songId)
+        {
+            return useCoreGameplay && coreController != null
+                ? coreController.LoadLeaderboard(songId).Count
+                : leaderboard != null ? leaderboard.CountForSong(songId) : 0;
         }
 
         void FillRow(GameFlowRow row, int rank, DanceRunResult entry, bool highlight, Color accent, bool boardStyle)
@@ -776,7 +1141,7 @@ namespace JustDanceLab.NeonDemo
                 string stamp = entry.playedAt ?? "";
                 if (!boardStyle && stamp.Length >= 16) stamp = stamp.Substring(11, 5); // 结算页榜单是当轮记录，只显示时分，保持一行
                 row.metaText.text = boardStyle
-                    ? entry.grade + "  ·  最大连击 " + entry.maxCombo + "\n" + entry.playedAt + "  ·  演示成绩"
+                    ? entry.grade + "  ·  最大连击 " + entry.maxCombo + "\n" + entry.playedAt + (entry.demo ? "  ·  演示成绩" : "")
                     : entry.grade + "  ·  连击 " + entry.maxCombo + "  ·  " + stamp;
                 row.metaText.color = new Color(0.66f, 0.76f, 0.90f, 1f);
             }
@@ -826,8 +1191,19 @@ namespace JustDanceLab.NeonDemo
                 resultGradeGlow.color = WithAlpha(lastGradeColor, 0.20f + 0.09f * (0.5f + 0.5f * Mathf.Sin(age * 2.7f)));
         }
 
+        void OnDestroy()
+        {
+            if (coreController != null)
+            {
+                coreController.SongPlaybackFailed -= OnCoreFailure;
+                coreController.BackendStartupFailed -= OnCoreFailure;
+            }
+            SubscribeCoreFlow(null);
+        }
+
         void PauseVideoIfPlaying()
         {
+            if (useCoreGameplay) return;
             if (videoBackdrop != null && videoBackdrop.HasPlayableVideo && !videoBackdrop.IsPaused)
                 videoBackdrop.TogglePause();
         }

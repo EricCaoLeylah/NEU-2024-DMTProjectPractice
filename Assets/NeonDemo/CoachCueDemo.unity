@@ -28838,6 +28838,10 @@ GameObject:
   - component: {fileID: 993689481}
   - component: {fileID: 993689480}
   - component: {fileID: 993689478}
+  - component: {fileID: 993689487}
+  - component: {fileID: 993689486}
+  - component: {fileID: 993689485}
+  - component: {fileID: 993689484}
   m_Layer: 5
   m_Name: FullscreenVideo
   m_TagString: Untagged
@@ -28859,11 +28863,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JustDanceLab.NeonDemo.FullscreenVideoBackdrop
   surface: {fileID: 993689479}
   readabilityShade: {fileID: 267431811}
-  defaultClip: {fileID: 32900000, guid: b3a79f41a0499e2428cfe749f704642b, type: 3}
+  defaultClip: {fileID: 0}
   statusBadge: {fileID: 191428854}
   statusPanel: {fileID: 191428856}
   statusLabel: {fileID: 299560454}
-  loop: 1
+  loop: 0
   startPlayback: 0
   dimAmount: 0.14
   maxTextureLongEdge: 3840
@@ -29058,6 +29062,68 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &993689484
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 993689477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 715d4a556a1ec3e46abc1e28fcf5bead, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Dance.Gameplay::Dance.Gameplay.DanceGameController
+--- !u!114 &993689485
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 993689477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e133252307aacdd4faf0dc38ebda5d60, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Dance.Gameplay::Dance.Gameplay.PoseDebugOverlay
+  _startOnPlay: 0
+  _port: 5055
+  _mirrorX: 1
+  _confidenceThreshold: 0.5
+  _previewRect:
+    serializedVersion: 2
+    x: 0.68
+    y: 0.02
+    width: 0.3
+    height: 0.42
+--- !u!114 &993689486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 993689477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68cdaa77379b43ba8ed726e73ff410fc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Dance.Gameplay::Dance.Gameplay.VisionBackendLauncher
+  _startOnPlay: 0
+  _backendDirectory: PoseBackend
+  _pythonExecutable: 
+  _port: 5055
+--- !u!114 &993689487
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 993689477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10126ba93dcbc0144b060ef2a4d229e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Dance.Gameplay::Dance.Gameplay.SongVideoPlayer
 --- !u!1 &994460054
 GameObject:
   m_ObjectHideFlags: 0
@@ -51668,6 +51734,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JustDanceLab.NeonDemo.JustDanceGameFlow
   videoBackdrop: {fileID: 993689478}
   cueDemo: {fileID: 867126218}
+  cueStrip: {fileID: 867126219}
   starDemo: {fileID: 867126217}
   starWidget: {fileID: 2026518532}
   ratingIsland: {fileID: 1627885388}
@@ -51675,6 +51742,8 @@ MonoBehaviour:
   cueViewport: {fileID: 1384825539}
   starRailRoot: {fileID: 2026518530}
   ratingIslandRoot: {fileID: 1627885387}
+  useCoreGameplay: 1
+  coreController: {fileID: 993689484}
   songs:
   - id: neon_pulse
     title: NEON PULSE

@@ -26,6 +26,12 @@
 - `RestartSong()` 重开当前歌曲并清空本次成绩；`NextSong()` 按目录顺序切换并在末尾回到第一首。两者都会重置倒计时并复用当前姿态源。
 - `ExitToSongSelection()` 停止视频与 Python 后端，释放 UDP 和姿态预览；保留歌曲目录、历史结算与排行榜。UI 可订阅 `SongPaused`、`SongResumed`、`ExitedToSongSelection`。
 
+### 正式 UI 核心模式
+
+- 打开 `Assets/NeonDemo/CoachCueDemo.unity` 可运行正式 UI 核心模式。`JustDanceGameFlow.useCoreGameplay` 默认开启，正式歌曲来自 `StreamingAssets/Songs/catalog.json`。
+- UI 与核心共享 `FullscreenVideo` 上的同一个 `VideoPlayer`：核心控制播放、暂停和时钟，UI 负责全屏显示。真实谱面转换为领舞提示，核心判定驱动评语与分数，结算和排行榜读取核心数据。
+- 修改场景结构后，可执行菜单 `Dance/Configure UI Core Integration` 补齐组件。关闭 `useCoreGameplay` 可恢复 C 的三首内置演示。
+
 ## 测试与验收
 
 - TODO: B17 记录 EditMode、PlayMode 和真实视频集成测试命令。

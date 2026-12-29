@@ -1,6 +1,8 @@
+using System;
 using System.IO;
 using Dance.Gameplay;
 using Dance.Gameplay.Development;
+using JustDanceLab.NeonDemo;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,6 +14,7 @@ namespace Dance.Editor
     public static class DanceProjectScaffolding
     {
         private const string CoreDemoScenePath = "Assets/Scenes/Development/B_CoreDemo.unity";
+        private const string UiDemoScenePath = "Assets/NeonDemo/CoachCueDemo.unity";
 
         [MenuItem("Dance/Create or Configure B Core Demo")]
         public static void CreateCoreDemo()
@@ -54,9 +57,61 @@ namespace Dance.Editor
             // TODO: B24 场景内容稳定后，将正式主场景加入 Editor Build Settings。
         }
 
+        [MenuItem("Dance/Configure UI Core Integration")]
+        public static void ConfigureUiDemo()
+        {
+            if (!File.Exists(UiDemoScenePath))
+            {
+                throw new FileNotFoundException("The UI demo scene was not found.", UiDemoScenePath);
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(UiDemoScenePath, OpenSceneMode.Single);
+            JustDanceGameFlow flow = UnityEngine.Object.FindAnyObjectByType<JustDanceGameFlow>();
+
+            if (flow == null)
+            {
+                throw new InvalidOperationException("JustDanceGameFlow is missing from the UI demo scene.");
+            }
+
+            if (flow.cueStrip == null && flow.cueDemo != null)
+                flow.cueStrip = flow.cueDemo.GetComponent<CoachCueStrip>();
+            ConfigureCoreUi(flow);
+            EditorUtility.SetDirty(flow);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, UiDemoScenePath);
+        }
+
+        public static void ConfigureCoreUi(JustDanceGameFlow flow)
+        {
+            if (flow == null) throw new ArgumentNullException(nameof(flow));
+            if (flow.videoBackdrop == null)
+                throw new InvalidOperationException("A FullscreenVideoBackdrop is required.");
+
+            GameObject videoObject = flow.videoBackdrop.gameObject;
+            SongVideoPlayer songVideoPlayer = GetOrAddComponent<SongVideoPlayer>(videoObject);
+            VisionBackendLauncher backendLauncher = GetOrAddComponent<VisionBackendLauncher>(videoObject);
+            PoseDebugOverlay debugOverlay = GetOrAddComponent<PoseDebugOverlay>(videoObject);
+            DanceGameController controller = GetOrAddComponent<DanceGameController>(videoObject);
+            backendLauncher.StartOnPlay = false;
+            debugOverlay.StartOnPlay = false;
+            flow.useCoreGameplay = true;
+            flow.coreController = controller;
+            flow.videoBackdrop.defaultClip = null;
+            flow.videoBackdrop.loop = false;
+            flow.videoBackdrop.rememberLastFile = false;
+            flow.videoBackdrop.startPlayback = false;
+            flow.videoBackdrop.inputEnabled = false;
+            EditorUtility.SetDirty(songVideoPlayer);
+            EditorUtility.SetDirty(backendLauncher);
+            EditorUtility.SetDirty(debugOverlay);
+            EditorUtility.SetDirty(controller);
+            EditorUtility.SetDirty(flow.videoBackdrop);
+            EditorUtility.SetDirty(flow);
+        }
+
         private static void ConfigureCamera()
         {
-            Camera camera = Object.FindAnyObjectByType<Camera>();
+            Camera camera = UnityEngine.Object.FindAnyObjectByType<Camera>();
 
             if (camera == null)
             {
