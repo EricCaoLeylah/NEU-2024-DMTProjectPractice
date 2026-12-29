@@ -126,6 +126,29 @@ namespace Dance.Tests
                 () => ((IList<PoseFrame>)frames).Add(CreateFrame(100.0)));
         }
 
+        [Test]
+        public void FromJson_WithVideoDimensions_ReturnsReferenceAspect()
+        {
+            JObject root = JObject.Parse(CreateChartJson(CreateFrame(0.0)));
+            root["VideoWidth"] = 1080;
+            root["VideoHeight"] = 1440;
+
+            PoseChartLoader.FromJson(root.ToString(Formatting.None), out float aspect);
+
+            Assert.That(aspect, Is.EqualTo(0.75f).Within(0.00001f));
+        }
+
+        [Test]
+        public void FromJson_InvalidVideoDimensions_Throws()
+        {
+            JObject root = JObject.Parse(CreateChartJson(CreateFrame(0.0)));
+            root["VideoWidth"] = 0;
+            root["VideoHeight"] = 1440;
+
+            Assert.Throws<InvalidDataException>(() =>
+                PoseChartLoader.FromJson(root.ToString(Formatting.None), out _));
+        }
+
         private static PoseFrame CreateFrame(double captureTimeMs)
         {
             PoseFrame frame = new PoseFrame(captureTimeMs);

@@ -21,6 +21,8 @@ namespace Dance.Gameplay
         private string _videoRelativePath;
         private string _streamingAssetsRoot;
         private IReadOnlyList<PoseFrame> _referenceFrames;
+        [SerializeField] private float _playerAspect = 1280.0f / 720.0f;
+        private float _referenceAspect = 1.0f;
 
         public DanceGameFlow CurrentSong { get; private set; }
         public IPoseSource CurrentPoseSource => _poseSource;
@@ -30,6 +32,17 @@ namespace Dance.Gameplay
         public SongDefinition CurrentSongDefinition { get; private set; }
         public string CurrentVideoRelativePath => _videoRelativePath;
         public IReadOnlyList<PoseFrame> CurrentReferenceFrames => _referenceFrames;
+        public float CurrentReferenceAspect => _referenceAspect;
+        public float PlayerAspect
+        {
+            get => _playerAspect;
+            set
+            {
+                if (value <= 0.0f || float.IsNaN(value) || float.IsInfinity(value))
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                _playerAspect = value;
+            }
+        }
 
         public event Action<string> SongPlaybackFailed;
         public event Action<string> BackendStartupFailed;
@@ -96,14 +109,17 @@ namespace Dance.Gameplay
             string chartPath = Songs.SongCatalog.ResolveAssetPath(
                 _streamingAssetsRoot,
                 definition.ChartRelativePath);
-            IReadOnlyList<PoseFrame> referenceFrames = PoseChartLoader.Load(chartPath);
+            IReadOnlyList<PoseFrame> referenceFrames = PoseChartLoader.Load(
+                chartPath,
+                out float referenceAspect);
             return StartSongCore(
                 definition.SongId,
                 definition.VideoRelativePath,
                 referenceFrames,
                 poseSource,
                 definition.JudgementIntervalMs,
-                definition);
+                definition,
+                referenceAspect);
         }
 
         public DanceGameFlow StartSong(
@@ -118,7 +134,8 @@ namespace Dance.Gameplay
                 referenceFrames,
                 poseSource,
                 500.0,
-                null);
+                null,
+                1.0f);
         }
 
         private DanceGameFlow StartSongCore(
@@ -127,7 +144,8 @@ namespace Dance.Gameplay
             IReadOnlyList<PoseFrame> referenceFrames,
             IPoseSource poseSource,
             double judgementIntervalMs,
-            SongDefinition definition)
+            SongDefinition definition,
+            float referenceAspect)
         {
             if (string.IsNullOrWhiteSpace(videoRelativePath))
             {
@@ -155,7 +173,9 @@ namespace Dance.Gameplay
             _videoRelativePath = null;
             ReferencePoseTimeline timeline = new ReferencePoseTimeline(
                 referenceFrames,
-                new BoneCosinePoseComparer());
+                new BoneCosinePoseComparer(
+                    playerAspect: _playerAspect,
+                    referenceAspect: referenceAspect));
 
             if (poseSource == null)
             {
@@ -165,6 +185,7 @@ namespace Dance.Gameplay
             SetPoseSource(poseSource);
             _videoRelativePath = videoRelativePath;
             _referenceFrames = referenceFrames;
+            _referenceAspect = referenceAspect;
             CurrentSong = new DanceGameFlow(
                 songId,
                 _poseSource,
@@ -249,6 +270,7 @@ namespace Dance.Gameplay
             IPoseSource poseSource = _poseSource;
             double judgementIntervalMs = CurrentSong.JudgementIntervalMs;
             SongDefinition definition = CurrentSongDefinition;
+            float referenceAspect = _referenceAspect;
             StopSong();
             StartSongCore(
                 songId,
@@ -256,7 +278,8 @@ namespace Dance.Gameplay
                 referenceFrames,
                 poseSource,
                 judgementIntervalMs,
-                definition);
+                definition,
+                referenceAspect);
         }
 
         public void NextSong()
@@ -289,7 +312,9 @@ namespace Dance.Gameplay
             string chartPath = Songs.SongCatalog.ResolveAssetPath(
                 _streamingAssetsRoot,
                 next.ChartRelativePath);
-            IReadOnlyList<PoseFrame> referenceFrames = PoseChartLoader.Load(chartPath);
+            IReadOnlyList<PoseFrame> referenceFrames = PoseChartLoader.Load(
+                chartPath,
+                out float nextReferenceAspect);
             IPoseSource poseSource = _poseSource;
             StopSong();
             StartSongCore(
@@ -298,7 +323,8 @@ namespace Dance.Gameplay
                 referenceFrames,
                 poseSource,
                 next.JudgementIntervalMs,
-                next);
+                next,
+                nextReferenceAspect);
         }
 
         public void ExitToSongSelection()
@@ -333,6 +359,7 @@ namespace Dance.Gameplay
             CurrentSongDefinition = null;
             _videoRelativePath = null;
             _referenceFrames = null;
+            _referenceAspect = 1.0f;
 
             if (_songVideoPlayer != null)
             {

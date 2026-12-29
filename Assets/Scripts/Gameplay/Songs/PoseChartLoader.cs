@@ -14,6 +14,11 @@ namespace Dance.Gameplay.Songs
         // TODO: B01 明确 CaptureTimeMs 单位、12 关节顺序、归一化坐标、Y 轴方向和镜像约定。
         public static IReadOnlyList<PoseFrame> Load(string chartPath)
         {
+            return Load(chartPath, out _);
+        }
+
+        public static IReadOnlyList<PoseFrame> Load(string chartPath, out float aspect)
+        {
             if (string.IsNullOrWhiteSpace(chartPath))
             {
                 throw new ArgumentException("A chart path is required.", nameof(chartPath));
@@ -24,11 +29,18 @@ namespace Dance.Gameplay.Songs
                 throw new FileNotFoundException("The pose chart was not found.", chartPath);
             }
 
-            return FromJson(File.ReadAllText(chartPath));
+            return FromJson(File.ReadAllText(chartPath), out aspect);
         }
 
         public static IReadOnlyList<PoseFrame> FromJson(string json)
         {
+            return FromJson(json, out _);
+        }
+
+        public static IReadOnlyList<PoseFrame> FromJson(string json, out float aspect)
+        {
+            aspect = 1.0f;
+
             if (string.IsNullOrWhiteSpace(json))
             {
                 throw new InvalidDataException("The pose chart is empty.");
@@ -37,6 +49,7 @@ namespace Dance.Gameplay.Songs
             try
             {
                 JObject root = JObject.Parse(json);
+                aspect = ReadAspectRatio(root);
                 JArray frameTokens = root["Frames"] as JArray;
 
                 if (frameTokens == null)
@@ -82,6 +95,25 @@ namespace Dance.Gameplay.Songs
             {
                 throw new InvalidDataException("The pose chart JSON is invalid.", exception);
             }
+        }
+
+        private static float ReadAspectRatio(JObject root)
+        {
+            JToken widthToken = root["VideoWidth"];
+            JToken heightToken = root["VideoHeight"];
+
+            if (widthToken == null && heightToken == null)
+                return 1.0f;
+            if (widthToken == null || heightToken == null)
+                throw new InvalidDataException("VideoWidth and VideoHeight must be provided together.");
+
+            float width = widthToken.Value<float>();
+            float height = heightToken.Value<float>();
+
+            if (!IsFinite(width) || !IsFinite(height) || width <= 0.0f || height <= 0.0f)
+                throw new InvalidDataException("The chart video dimensions must be positive numbers.");
+
+            return width / height;
         }
 
         private static PoseFrame ParseFrame(JToken token, int index)

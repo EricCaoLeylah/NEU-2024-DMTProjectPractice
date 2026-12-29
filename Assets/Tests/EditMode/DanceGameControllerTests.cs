@@ -317,6 +317,8 @@ namespace Dance.Tests
             Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
             Assert.That(flow.SongId, Is.EqualTo("catalog_song"));
             Assert.That(flow.JudgementIntervalMs, Is.EqualTo(250.0));
+            Assert.That(_controller.CurrentReferenceAspect, Is.EqualTo(0.75f).Within(0.00001f));
+            Assert.That(_controller.PlayerAspect, Is.EqualTo(1280.0f / 720.0f).Within(0.00001f));
             Assert.That(_controller.CurrentSongDefinition.DisplayName, Is.EqualTo("目录歌曲"));
             Assert.That(
                 _controller.CurrentVideoRelativePath,
@@ -504,7 +506,12 @@ namespace Dance.Tests
 
             File.WriteAllText(
                 Path.Combine(songDirectory, "chart.json"),
-                JsonUtility.ToJson(new ChartData { Frames = new[] { chartFrame } }));
+                JsonUtility.ToJson(new ChartData
+                {
+                    Frames = new[] { chartFrame },
+                    VideoWidth = 1080,
+                    VideoHeight = 1440
+                }));
             return _tempStreamingAssetsRoot;
         }
 
@@ -512,6 +519,8 @@ namespace Dance.Tests
         private sealed class ChartData
         {
             public PoseFrame[] Frames;
+            public int VideoWidth;
+            public int VideoHeight;
         }
 
         private static int GetFreeUdpPort()

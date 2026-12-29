@@ -1,3 +1,4 @@
+using System;
 using Dance.Contracts;
 using UnityEngine;
 
@@ -21,13 +22,24 @@ namespace Dance.Scoring
 
         private readonly float _confidenceThreshold;
         private readonly float _minimumCoverage;
+        private readonly float _playerAspect;
+        private readonly float _referenceAspect;
 
         public BoneCosinePoseComparer(
             float confidenceThreshold = 0.5f,
-            float minimumCoverage = 0.6f)
+            float minimumCoverage = 0.6f,
+            float playerAspect = 1.0f,
+            float referenceAspect = 1.0f)
         {
+            if (!IsPositiveFinite(playerAspect))
+                throw new ArgumentOutOfRangeException(nameof(playerAspect));
+            if (!IsPositiveFinite(referenceAspect))
+                throw new ArgumentOutOfRangeException(nameof(referenceAspect));
+
             _confidenceThreshold = Mathf.Clamp01(confidenceThreshold);
             _minimumCoverage = Mathf.Clamp01(minimumCoverage);
+            _playerAspect = playerAspect;
+            _referenceAspect = referenceAspect;
         }
 
         public PoseComparison Compare(PoseFrame player, PoseFrame reference)
@@ -58,6 +70,8 @@ namespace Dance.Scoring
 
                 Vector2 playerDirection = playerEnd.Position - playerStart.Position;
                 Vector2 referenceDirection = referenceEnd.Position - referenceStart.Position;
+                playerDirection.x *= _playerAspect;
+                referenceDirection.x *= _referenceAspect;
 
                 if (playerDirection.sqrMagnitude < 0.000001f ||
                     referenceDirection.sqrMagnitude < 0.000001f)
@@ -97,6 +111,11 @@ namespace Dance.Scoring
         private static bool HasValidJoints(PoseFrame frame)
         {
             return frame?.Joints != null && frame.Joints.Length == PoseFrame.JointCount;
+        }
+
+        private static bool IsPositiveFinite(float value)
+        {
+            return value > 0.0f && !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         private readonly struct Bone

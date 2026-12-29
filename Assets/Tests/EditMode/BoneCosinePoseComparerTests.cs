@@ -100,6 +100,45 @@ namespace Dance.Tests
             Assert.That(result.HasEnoughCoverage, Is.False);
         }
 
+        [Test]
+        public void Compare_SamePhysicalPoseAcrossAspects_ReturnsOne()
+        {
+            const float playerAspect = 1280.0f / 720.0f;
+            const float referenceAspect = 1080.0f / 1440.0f;
+            PoseFrame player = CreateStraightPose();
+            PoseFrame reference = CreateStraightPose();
+
+            for (int i = 0; i < PoseFrame.JointCount; i++)
+            {
+                PoseJoint joint = player.Joints[i];
+                player.SetJoint(
+                    (JointId)i,
+                    new Vector2(
+                        joint.Position.x * referenceAspect / playerAspect,
+                        joint.Position.y),
+                    joint.Confidence);
+            }
+
+            BoneCosinePoseComparer aspectComparer = new BoneCosinePoseComparer(
+                playerAspect: playerAspect,
+                referenceAspect: referenceAspect);
+            PoseComparison result = aspectComparer.Compare(player, reference);
+
+            Assert.That(result.Similarity, Is.EqualTo(1.0f).Within(0.00001f));
+            Assert.That(result.HasEnoughCoverage, Is.True);
+        }
+
+        [Test]
+        public void Constructor_InvalidAspect_Throws()
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                new BoneCosinePoseComparer(playerAspect: 0.0f));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                new BoneCosinePoseComparer(referenceAspect: float.NaN));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                new BoneCosinePoseComparer(playerAspect: float.PositiveInfinity));
+        }
+
         private static PoseFrame CreateStraightPose(bool reverseLimbs = false)
         {
             PoseFrame frame = new PoseFrame();
