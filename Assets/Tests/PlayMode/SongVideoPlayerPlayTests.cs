@@ -25,6 +25,8 @@ namespace Dance.Tests.PlayMode
                 "Songs/dance_01/dance_01.mp4");
             if (!File.Exists(videoPath))
                 Assert.Ignore("The local dance_01.mp4 integration asset is not installed.");
+            if (Application.isBatchMode)
+                Assert.Ignore("Real VideoPlayer playback verification requires a focused Editor.");
 
             DanceGameController core = null;
 
@@ -64,7 +66,11 @@ namespace Dance.Tests.PlayMode
                 while (video.SongTimeMs <= 0.0 && Time.realtimeSinceStartup < deadline)
                     yield return null;
 
-                Assert.That(video.SongTimeMs, Is.GreaterThan(0.0));
+                Assert.That(video.SongTimeMs, Is.GreaterThan(0.0),
+                    $"playing={video.IsPlaying}, prepared={video.IsPrepared}, " +
+                    $"targetNull={core.GetComponent<UnityEngine.Video.VideoPlayer>().targetTexture == null}, " +
+                    $"surface={flow.videoBackdrop.surface.enabled}, core={core.CurrentSong.State}, " +
+                    $"health={core.PoseHealth.Status}");
                 Assert.That(video.IsPlaying, Is.True);
 
                 core.PauseSong();

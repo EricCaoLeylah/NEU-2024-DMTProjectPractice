@@ -29208,6 +29208,7 @@ MonoBehaviour:
   statusLabel: {fileID: 299560454}
   loop: 0
   startPlayback: 0
+  externallyControlled: 1
   dimAmount: 0.14
   maxTextureLongEdge: 3840
   rememberLastFile: 0

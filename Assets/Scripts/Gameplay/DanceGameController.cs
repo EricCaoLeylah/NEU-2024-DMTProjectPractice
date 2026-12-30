@@ -24,6 +24,7 @@ namespace Dance.Gameplay
         [SerializeField] private float _playerAspect = 1280.0f / 720.0f;
         private float _referenceAspect = 1.0f;
         private bool _backendRequested;
+        private bool _pausedByHealth;
 
         public PoseSourceHealthMonitor PoseHealth { get; } = new PoseSourceHealthMonitor();
         public DanceGameFlow CurrentSong { get; private set; }
@@ -232,6 +233,8 @@ namespace Dance.Gameplay
             }
             else if (CurrentSong.State == GameState.Playing)
             {
+                if (Video.IsPrepared && !Video.IsPlaying)
+                    Video.Play();
                 CurrentSong.JudgeTo(Video.SongTimeMs);
             }
         }
@@ -256,7 +259,17 @@ namespace Dance.Gameplay
                 (CurrentSong.State == GameState.Countdown ||
                  CurrentSong.State == GameState.WaitingForSong ||
                  CurrentSong.State == GameState.Playing))
+            {
+                _pausedByHealth = true;
                 PauseSong();
+            }
+            else if (_pausedByHealth &&
+                     (status == PoseHealthStatus.Healthy ||
+                      status == PoseHealthStatus.WaitingForPlayer) &&
+                     CurrentSong?.State == GameState.Paused)
+            {
+                ResumeSong();
+            }
 
             PoseHealthChanged?.Invoke(status, PoseHealth.Message);
         }
@@ -280,7 +293,11 @@ namespace Dance.Gameplay
                 throw new InvalidOperationException("No song is selected.");
             }
 
+            if (PoseHealth.ShouldPause)
+                throw new InvalidOperationException("Wait for pose input to recover before resuming.");
+
             GameState resumedState = CurrentSong.Resume();
+            _pausedByHealth = false;
 
             if (resumedState == GameState.Playing)
             {
@@ -393,6 +410,7 @@ namespace Dance.Gameplay
             _referenceFrames = null;
             _referenceAspect = 1.0f;
             _backendRequested = false;
+            _pausedByHealth = false;
             PoseHealth.Reset();
 
             if (_songVideoPlayer != null)

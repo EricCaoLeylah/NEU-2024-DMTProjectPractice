@@ -245,6 +245,7 @@ namespace JustDanceLab.NeonDemo
                     videoBackdrop.rememberLastFile = false;
                     videoBackdrop.startPlayback = false;
                     videoBackdrop.inputEnabled = false;
+                    videoBackdrop.externallyControlled = true;
                 }
                 coreController.SongPlaybackFailed += OnCoreFailure;
                 coreController.BackendStartupFailed += OnCoreFailure;
@@ -632,7 +633,14 @@ namespace JustDanceLab.NeonDemo
         void OnCoreStatusAction()
         {
             if (coreFlow != null && coreFlow.State == GameState.Paused)
+            {
+                if (coreController.PoseHealth.ShouldPause)
+                {
+                    SetText(coreStatusLabel, coreController.PoseHealth.Message + "\n等待输入恢复后继续");
+                    return;
+                }
                 coreController.ResumeSong();
+            }
             SetActive(coreStatusRoot, false);
         }
 

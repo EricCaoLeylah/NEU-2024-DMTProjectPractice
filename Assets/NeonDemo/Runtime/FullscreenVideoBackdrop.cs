@@ -43,6 +43,7 @@ namespace JustDanceLab.NeonDemo
         public bool startPlayback = true;
 
         [NonSerialized] public bool inputEnabled = true;
+        public bool externallyControlled;
 
         [Tooltip("压暗画面，保证星星、评语和领舞小人清楚。0 = 原始亮度，0.14 = 稍微压暗。")]
         [Range(0f, 0.6f)]
@@ -317,7 +318,7 @@ namespace JustDanceLab.NeonDemo
 
         void OnPrepareCompleted(VideoPlayer source)
         {
-            if (state != State.Loading || !source.isPrepared) return;
+            if ((!externallyControlled && state != State.Loading) || !source.isPrepared) return;
 
             int width = checked((int)source.width);
             int height = checked((int)source.height);
@@ -389,7 +390,7 @@ namespace JustDanceLab.NeonDemo
         {
             Debug.LogWarning("[FullscreenVideo] 无法播放视频: " + message + " source=" +
                              (usingFile ? currentFile : (source.clip != null ? source.clip.name : "(unknown)")));
-            if (state == State.Loading || state == State.Playing || state == State.Paused)
+            if (externallyControlled || state == State.Loading || state == State.Playing || state == State.Paused)
             {
                 HandlePlaybackFailure(message);
             }

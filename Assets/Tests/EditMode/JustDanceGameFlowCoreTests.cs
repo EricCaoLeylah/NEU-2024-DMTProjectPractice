@@ -106,6 +106,7 @@ namespace Dance.Tests
             Assert.That(flow.videoBackdrop.defaultClip, Is.Null);
             Assert.That(flow.videoBackdrop.loop, Is.False);
             Assert.That(flow.videoBackdrop.startPlayback, Is.False);
+            Assert.That(flow.videoBackdrop.externallyControlled, Is.True);
             Assert.That(flow.coreController.gameObject, Is.SameAs(flow.videoBackdrop.gameObject));
 
             VideoPlayer[] players = flow.videoBackdrop.GetComponents<VideoPlayer>();
