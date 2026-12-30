@@ -43,6 +43,36 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void RotateNormalizedPosition_RotatesClockwise()
+        {
+            Vector2 position = new Vector2(0.25f, 0.5f);
+
+            Assert.That(
+                PoseDebugOverlay.RotateNormalizedPosition(position, 0),
+                Is.EqualTo(new Vector2(0.25f, 0.5f)));
+            Assert.That(
+                PoseDebugOverlay.RotateNormalizedPosition(position, 1),
+                Is.EqualTo(new Vector2(0.5f, 0.25f)));
+            Assert.That(
+                PoseDebugOverlay.RotateNormalizedPosition(position, 2),
+                Is.EqualTo(new Vector2(0.75f, 0.5f)));
+            Assert.That(
+                PoseDebugOverlay.RotateNormalizedPosition(position, 3),
+                Is.EqualTo(new Vector2(0.5f, 0.75f)));
+        }
+
+        [Test]
+        public void RotateCamera_WrapsAfterFourClicks()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                _overlay.RotateCamera();
+            }
+
+            Assert.That(_overlay.CameraRotation, Is.Zero);
+        }
+
+        [Test]
         public void CalculateAspectRect_PreservesCameraAspectAndCentersImage()
         {
             Rect result = PoseDebugOverlay.CalculateAspectRect(

@@ -511,11 +511,14 @@ namespace JustDanceLab.NeonDemo
             }
         }
 
-        void OnVideoBackdropClicked()
+        void OnVideoBackdropClicked(Vector2 screenPosition)
         {
             if (!useCoreGameplay || State != GameFlowState.Dancing ||
                 coreController == null || coreFlow == null ||
                 lastPauseInputFrame == Time.frameCount) return;
+
+            PoseDebugOverlay poseOverlay = coreController.GetComponent<PoseDebugOverlay>();
+            if (poseOverlay != null && poseOverlay.ContainsScreenPoint(screenPosition)) return;
 
             lastPauseInputFrame = Time.frameCount;
 

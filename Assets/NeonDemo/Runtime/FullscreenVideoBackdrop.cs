@@ -44,7 +44,7 @@ namespace JustDanceLab.NeonDemo
 
         [NonSerialized] public bool inputEnabled = true;
         public bool externallyControlled;
-        public event Action PlaybackClicked;
+        public event Action<Vector2> PlaybackClicked;
 
         [Tooltip("压暗画面，保证星星、评语和领舞小人清楚。0 = 原始亮度，0.14 = 稍微压暗。")]
         [Range(0f, 0.6f)]
@@ -625,7 +625,7 @@ namespace JustDanceLab.NeonDemo
 
             if (externallyControlled)
             {
-                PlaybackClicked?.Invoke();
+                PlaybackClicked?.Invoke(eventData.position);
                 return;
             }
 
@@ -643,7 +643,7 @@ namespace JustDanceLab.NeonDemo
         {
             if (externallyControlled)
             {
-                PlaybackClicked?.Invoke();
+                PlaybackClicked?.Invoke(Vector2.zero);
                 return;
             }
 

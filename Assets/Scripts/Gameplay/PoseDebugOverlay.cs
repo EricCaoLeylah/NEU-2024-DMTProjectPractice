@@ -44,6 +44,7 @@ namespace Dance.Gameplay
         [SerializeField, Range(0f, 1f)] private float _confidenceThreshold = 0.5f;
         [SerializeField] private Rect _previewRect = new Rect(0.68f, 0.02f, 0.30f, 0.42f);
         [SerializeField] private int _cameraPreviewPort = 5056;
+        [SerializeField, Range(0, 3)] private int _cameraRotation;
 
         private IPoseSource _poseSource;
         private UdpPoseSource _udpSource;
@@ -55,6 +56,7 @@ namespace Dance.Gameplay
         private FakeDanceDemo _fakeDanceDemo;
         private UdpCameraPreviewReceiver _cameraPreview;
         private Texture2D _cameraTexture;
+        private Texture2D _rotatedCameraTexture;
 
         public bool StartOnPlay
         {
@@ -90,6 +92,12 @@ namespace Dance.Gameplay
         {
             get => _cameraPreviewPort;
             set => _cameraPreviewPort = value;
+        }
+
+        public int CameraRotation
+        {
+            get => _cameraRotation;
+            set => _cameraRotation = (value % 4 + 4) % 4;
         }
 
         public bool IsCameraPreviewRunning => _cameraPreview != null && _cameraPreview.IsRunning;
@@ -129,6 +137,12 @@ namespace Dance.Gameplay
         public void ToggleCollapsed()
         {
             Collapsed = !Collapsed;
+        }
+
+        public void RotateCamera()
+        {
+            CameraRotation = (_cameraRotation + 1) % 4;
+            UpdateRotatedCameraTexture();
         }
 
         private static bool IsPlayingState(GameState state)
@@ -186,6 +200,12 @@ namespace Dance.Gameplay
             {
                 Destroy(_cameraTexture);
                 _cameraTexture = null;
+            }
+
+            if (_rotatedCameraTexture != null)
+            {
+                Destroy(_rotatedCameraTexture);
+                _rotatedCameraTexture = null;
             }
         }
 
@@ -247,6 +267,15 @@ namespace Dance.Gameplay
             _ownsPoseSource = false;
         }
 
+        public bool ContainsScreenPoint(Vector2 screenPosition)
+        {
+            Rect preview = CalculateScreenRect(_previewRect, Screen.width, Screen.height);
+            Vector2 guiPosition = new Vector2(
+                screenPosition.x,
+                Screen.height - screenPosition.y);
+            return preview.Contains(guiPosition);
+        }
+
         public static Rect CalculateScreenRect(
             Rect normalizedRect,
             float screenWidth,
@@ -265,10 +294,37 @@ namespace Dance.Gameplay
             Rect targetRect,
             bool mirrorX)
         {
-            float x = mirrorX ? 1.0f - normalizedPosition.x : normalizedPosition.x;
+            return ProjectJoint(normalizedPosition, targetRect, mirrorX, 0);
+        }
+
+        public static Vector2 ProjectJoint(
+            Vector2 normalizedPosition,
+            Rect targetRect,
+            bool mirrorX,
+            int cameraRotation)
+        {
+            Vector2 rotated = RotateNormalizedPosition(normalizedPosition, cameraRotation);
+            float x = mirrorX ? 1.0f - rotated.x : rotated.x;
             return new Vector2(
                 targetRect.x + x * targetRect.width,
-                targetRect.y + normalizedPosition.y * targetRect.height);
+                targetRect.y + rotated.y * targetRect.height);
+        }
+
+        public static Vector2 RotateNormalizedPosition(Vector2 position, int cameraRotation)
+        {
+            int rotation = (cameraRotation % 4 + 4) % 4;
+
+            switch (rotation)
+            {
+                case 1:
+                    return new Vector2(1.0f - position.y, position.x);
+                case 2:
+                    return new Vector2(1.0f - position.x, 1.0f - position.y);
+                case 3:
+                    return new Vector2(position.y, 1.0f - position.x);
+                default:
+                    return position;
+            }
         }
 
         public static Rect CalculateAspectRect(Rect targetRect, int textureWidth, int textureHeight)
@@ -438,9 +494,25 @@ namespace Dance.Gameplay
 
             GUI.Box(targetRect, GUIContent.none, _windowStyle);
 
-            if (GUI.Button(titleRect, "实时姿态", _titleStyle))
+            Rect collapseRect = new Rect(
+                titleRect.x,
+                titleRect.y,
+                Mathf.Max(80.0f, titleRect.width - 96.0f),
+                titleRect.height);
+            Rect rotateRect = new Rect(
+                titleRect.xMax - 92.0f,
+                titleRect.y + 2.0f,
+                88.0f,
+                titleRect.height - 4.0f);
+
+            if (GUI.Button(collapseRect, "实时姿态", _titleStyle))
             {
                 ToggleCollapsed();
+            }
+
+            if (GUI.Button(rotateRect, "旋转 90°"))
+            {
+                RotateCamera();
             }
 
             if (_cameraPreview != null && _cameraPreview.TryConsumeLatest(out byte[] jpeg))
@@ -452,6 +524,7 @@ namespace Dance.Gameplay
                 }
 
                 _cameraTexture.LoadImage(jpeg, false);
+                UpdateRotatedCameraTexture();
             }
 
             Rect contentRect = new Rect(
@@ -459,15 +532,21 @@ namespace Dance.Gameplay
                 targetRect.y + titleHeight,
                 targetRect.width,
                 targetRect.height - titleHeight);
-            Rect skeletonRect = contentRect;
+            GUI.BeginGroup(contentRect);
+            Rect localRect = new Rect(0.0f, 0.0f, contentRect.width, contentRect.height);
+            Rect skeletonRect = localRect;
 
-            if (_cameraTexture != null)
+            Texture2D displayTexture = _cameraRotation == 0
+                ? _cameraTexture
+                : _rotatedCameraTexture;
+
+            if (displayTexture != null)
             {
                 skeletonRect = CalculateAspectRect(
-                    contentRect,
-                    _cameraTexture.width,
-                    _cameraTexture.height);
-                DrawCameraPreview(skeletonRect);
+                    localRect,
+                    displayTexture.width,
+                    displayTexture.height);
+                DrawCameraPreview(skeletonRect, displayTexture);
             }
 
             PoseFrame frame = _poseSource?.Latest;
@@ -476,20 +555,81 @@ namespace Dance.Gameplay
             {
                 DrawSkeleton(frame, skeletonRect);
             }
+
+            GUI.EndGroup();
         }
 
-        private void DrawCameraPreview(Rect targetRect)
+        private void UpdateRotatedCameraTexture()
+        {
+            if (_cameraTexture == null || _cameraRotation == 0)
+            {
+                if (_rotatedCameraTexture != null)
+                {
+                    Destroy(_rotatedCameraTexture);
+                    _rotatedCameraTexture = null;
+                }
+                return;
+            }
+
+            int sourceWidth = _cameraTexture.width;
+            int sourceHeight = _cameraTexture.height;
+            bool swapDimensions = _cameraRotation % 2 != 0;
+            int width = swapDimensions ? sourceHeight : sourceWidth;
+            int height = swapDimensions ? sourceWidth : sourceHeight;
+            Color[] source = _cameraTexture.GetPixels();
+            Color[] rotated = new Color[source.Length];
+
+            for (int y = 0; y < sourceHeight; y++)
+            {
+                for (int x = 0; x < sourceWidth; x++)
+                {
+                    int destinationX;
+                    int destinationY;
+
+                    switch (_cameraRotation)
+                    {
+                        case 1:
+                            destinationX = width - 1 - y;
+                            destinationY = x;
+                            break;
+                        case 2:
+                            destinationX = sourceWidth - 1 - x;
+                            destinationY = sourceHeight - 1 - y;
+                            break;
+                        default:
+                            destinationX = y;
+                            destinationY = height - 1 - x;
+                            break;
+                    }
+
+                    rotated[destinationY * width + destinationX] = source[y * sourceWidth + x];
+                }
+            }
+
+            if (_rotatedCameraTexture != null)
+            {
+                Destroy(_rotatedCameraTexture);
+            }
+
+            _rotatedCameraTexture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            _rotatedCameraTexture.SetPixels(rotated);
+            _rotatedCameraTexture.Apply();
+            _rotatedCameraTexture.hideFlags = HideFlags.DontSave;
+        }
+
+        private void DrawCameraPreview(Rect targetRect, Texture2D texture)
         {
             Matrix4x4 previousMatrix = GUI.matrix;
+            Vector2 pivot = new Vector2(
+                targetRect.x + targetRect.width * 0.5f,
+                targetRect.y + targetRect.height * 0.5f);
 
             if (_mirrorX)
             {
-                GUIUtility.ScaleAroundPivot(
-                    new Vector2(-1.0f, 1.0f),
-                    new Vector2(targetRect.x + targetRect.width * 0.5f, targetRect.y));
+                GUIUtility.ScaleAroundPivot(new Vector2(-1.0f, 1.0f), pivot);
             }
 
-            GUI.DrawTexture(targetRect, _cameraTexture, ScaleMode.StretchToFill);
+            GUI.DrawTexture(targetRect, texture, ScaleMode.StretchToFill);
             GUI.matrix = previousMatrix;
         }
 
@@ -507,8 +647,8 @@ namespace Dance.Gameplay
                 }
 
                 DrawLine(
-                    ProjectJoint(start.Position, targetRect, _mirrorX),
-                    ProjectJoint(end.Position, targetRect, _mirrorX),
+                    ProjectJoint(start.Position, targetRect, _mirrorX, _cameraRotation),
+                    ProjectJoint(end.Position, targetRect, _mirrorX, _cameraRotation),
                     new Color(0.2f, 0.85f, 1.0f, 0.9f),
                     3.0f);
             }
@@ -520,7 +660,7 @@ namespace Dance.Gameplay
                     continue;
                 }
 
-                Vector2 point = ProjectJoint(joint.Position, targetRect, _mirrorX);
+                Vector2 point = ProjectJoint(joint.Position, targetRect, _mirrorX, _cameraRotation);
                 DrawJoint(
                     point,
                     IsReliable(joint, _confidenceThreshold)
