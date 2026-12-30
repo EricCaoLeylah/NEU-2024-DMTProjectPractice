@@ -56,6 +56,7 @@ namespace Dance.Gameplay
         private FakeDanceDemo _fakeDanceDemo;
         private UdpCameraPreviewReceiver _cameraPreview;
         private Texture2D _cameraTexture;
+        private Texture2D _nextCameraTexture;
         private Texture2D _rotatedCameraTexture;
 
         public bool StartOnPlay
@@ -200,6 +201,12 @@ namespace Dance.Gameplay
             {
                 Destroy(_cameraTexture);
                 _cameraTexture = null;
+            }
+
+            if (_nextCameraTexture != null)
+            {
+                Destroy(_nextCameraTexture);
+                _nextCameraTexture = null;
             }
 
             if (_rotatedCameraTexture != null)
@@ -517,14 +524,19 @@ namespace Dance.Gameplay
 
             if (_cameraPreview != null && _cameraPreview.TryConsumeLatest(out byte[] jpeg))
             {
-                if (_cameraTexture == null)
+                if (_nextCameraTexture == null)
                 {
-                    _cameraTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                    _cameraTexture.hideFlags = HideFlags.DontSave;
+                    _nextCameraTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                    _nextCameraTexture.hideFlags = HideFlags.DontSave;
                 }
 
-                _cameraTexture.LoadImage(jpeg, false);
-                UpdateRotatedCameraTexture();
+                if (_nextCameraTexture.LoadImage(jpeg, false))
+                {
+                    Texture2D previousTexture = _cameraTexture;
+                    _cameraTexture = _nextCameraTexture;
+                    _nextCameraTexture = previousTexture;
+                    UpdateRotatedCameraTexture();
+                }
             }
 
             Rect contentRect = new Rect(
@@ -606,15 +618,21 @@ namespace Dance.Gameplay
                 }
             }
 
-            if (_rotatedCameraTexture != null)
+            if (_rotatedCameraTexture == null ||
+                _rotatedCameraTexture.width != width ||
+                _rotatedCameraTexture.height != height)
             {
-                Destroy(_rotatedCameraTexture);
+                if (_rotatedCameraTexture != null)
+                {
+                    Destroy(_rotatedCameraTexture);
+                }
+
+                _rotatedCameraTexture = new Texture2D(width, height, TextureFormat.RGB24, false);
+                _rotatedCameraTexture.hideFlags = HideFlags.DontSave;
             }
 
-            _rotatedCameraTexture = new Texture2D(width, height, TextureFormat.RGB24, false);
             _rotatedCameraTexture.SetPixels(rotated);
             _rotatedCameraTexture.Apply();
-            _rotatedCameraTexture.hideFlags = HideFlags.DontSave;
         }
 
         private void DrawCameraPreview(Rect targetRect, Texture2D texture)
