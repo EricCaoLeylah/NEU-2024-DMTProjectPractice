@@ -1,6 +1,7 @@
 using System;
 using Dance.Contracts;
 using Dance.Input;
+using Dance.Gameplay.Development;
 using UnityEngine;
 
 namespace Dance.Gameplay
@@ -49,7 +50,8 @@ namespace Dance.Gameplay
         private Texture2D _windowTexture;
         private GUIStyle _windowStyle;
         private GUIStyle _titleStyle;
-        private GUIStyle _statusStyle;
+        private DanceGameController _danceGameController;
+        private FakeDanceDemo _fakeDanceDemo;
 
         public bool StartOnPlay
         {
@@ -85,6 +87,42 @@ namespace Dance.Gameplay
         public UdpPoseSource UdpSource => _udpSource;
         public bool OwnsPoseSource => _ownsPoseSource;
         public string StatusText => BuildStatusText(_poseSource?.Latest);
+        public bool Collapsed { get; private set; }
+
+        public bool ShouldDisplay
+        {
+            get
+            {
+                if (_danceGameController == null)
+                {
+                    return true;
+                }
+
+                if (_danceGameController.CurrentSong != null)
+                {
+                    return IsPlayingState(_danceGameController.CurrentSong.State);
+                }
+
+                return _fakeDanceDemo != null && _fakeDanceDemo.CurrentFlow != null &&
+                    IsPlayingState(_fakeDanceDemo.State);
+            }
+        }
+
+        private void Awake()
+        {
+            _danceGameController = GetComponent<DanceGameController>();
+            _fakeDanceDemo = GetComponent<FakeDanceDemo>();
+        }
+
+        public void ToggleCollapsed()
+        {
+            Collapsed = !Collapsed;
+        }
+
+        private static bool IsPlayingState(GameState state)
+        {
+            return state == GameState.Playing || state == GameState.Paused;
+        }
 
         private void Start()
         {
@@ -257,9 +295,6 @@ namespace Dance.Gameplay
             _titleStyle.fontStyle = FontStyle.Bold;
             _titleStyle.alignment = TextAnchor.MiddleCenter;
             _titleStyle.normal.textColor = new Color(0.65f, 0.90f, 1.0f, 1.0f);
-            _statusStyle = new GUIStyle(GUI.skin.label);
-            _statusStyle.fontSize = 14;
-            _statusStyle.normal.textColor = new Color(0.88f, 0.94f, 1.0f, 1.0f);
         }
 
         public static Texture2D CreateRoundedTexture(int size, int radius, Color color)
@@ -302,18 +337,37 @@ namespace Dance.Gameplay
 
         private void OnGUI()
         {
+            if (!ShouldDisplay)
+            {
+                return;
+            }
+
             EnsureGuiStyles();
             Rect targetRect = CalculateScreenRect(
                 _previewRect, Screen.width, Screen.height);
+            const float titleHeight = 36.0f;
+            float collapsedWidth = Mathf.Min(170.0f, targetRect.width);
+            Rect titleRect = Collapsed
+                ? new Rect(targetRect.x + targetRect.width - collapsedWidth, targetRect.y, collapsedWidth, titleHeight)
+                : new Rect(targetRect.x, targetRect.y, targetRect.width, titleHeight);
+
+            if (Collapsed)
+            {
+                GUI.Box(titleRect, GUIContent.none, _windowStyle);
+                if (GUI.Button(titleRect, "实时姿态", _titleStyle))
+                {
+                    ToggleCollapsed();
+                }
+
+                return;
+            }
+
             GUI.Box(targetRect, GUIContent.none, _windowStyle);
-            GUI.Label(
-                new Rect(targetRect.x + 8.0f, targetRect.y + 2.0f, targetRect.width - 16.0f, 32.0f),
-                "实时姿态",
-                _titleStyle);
-            GUI.Label(
-                new Rect(targetRect.x + 10.0f, targetRect.y + 38.0f, targetRect.width - 20.0f, 52.0f),
-                StatusText,
-                _statusStyle);
+
+            if (GUI.Button(titleRect, "实时姿态", _titleStyle))
+            {
+                ToggleCollapsed();
+            }
 
             PoseFrame frame = _poseSource?.Latest;
 
@@ -322,7 +376,13 @@ namespace Dance.Gameplay
                 return;
             }
 
-            DrawSkeleton(frame, targetRect);
+            DrawSkeleton(
+                frame,
+                new Rect(
+                    targetRect.x,
+                    targetRect.y + titleHeight,
+                    targetRect.width,
+                    targetRect.height - titleHeight));
         }
 
         private void DrawSkeleton(PoseFrame frame, Rect targetRect)

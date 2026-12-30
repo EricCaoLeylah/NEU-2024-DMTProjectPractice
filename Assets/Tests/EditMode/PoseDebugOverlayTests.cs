@@ -201,6 +201,53 @@ namespace Dance.Tests
             }
         }
 
+        [Test]
+        public void ToggleCollapsed_SwitchesWindowState()
+        {
+            Assert.That(_overlay.Collapsed, Is.False);
+
+            _overlay.ToggleCollapsed();
+            Assert.That(_overlay.Collapsed, Is.True);
+
+            _overlay.ToggleCollapsed();
+            Assert.That(_overlay.Collapsed, Is.False);
+        }
+
+        [Test]
+        public void ShouldDisplay_WithController_RequiresPlayingOrPausedState()
+        {
+            _gameObject.AddComponent<SongVideoPlayer>();
+            DanceGameController controller = _gameObject.AddComponent<DanceGameController>();
+            typeof(DanceGameController)
+                .GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(controller, null);
+            typeof(PoseDebugOverlay)
+                .GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_overlay, null);
+            PoseFrame[] frames = { new PoseFrame(0.0) };
+            FakePoseSource poseSource = new FakePoseSource(frames);
+            DanceGameFlow flow = controller.StartSong(
+                "overlay_test",
+                "Songs/missing.mp4",
+                frames,
+                poseSource);
+
+            Assert.That(_overlay.ShouldDisplay, Is.False);
+
+            typeof(DanceGameFlow)
+                .GetField("<State>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(flow, GameState.Playing);
+            Assert.That(_overlay.ShouldDisplay, Is.True);
+
+            typeof(DanceGameFlow)
+                .GetField("<State>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(flow, GameState.Paused);
+            Assert.That(_overlay.ShouldDisplay, Is.True);
+
+            controller.StopSong();
+            Assert.That(_overlay.ShouldDisplay, Is.False);
+        }
+
         private static PoseFrame CreateReliableFrame(double captureTimeMs)
         {
             PoseFrame frame = new PoseFrame(captureTimeMs);
