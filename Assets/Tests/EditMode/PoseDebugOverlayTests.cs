@@ -179,6 +179,28 @@ namespace Dance.Tests
             }
         }
 
+        [Test]
+        public void CreateRoundedTexture_CornerTransparentCenterOpaque()
+        {
+            Color tint = new Color(0.1f, 0.2f, 0.3f, 0.8f);
+            Texture2D texture = PoseDebugOverlay.CreateRoundedTexture(40, 7, tint);
+
+            try
+            {
+                Color corner = texture.GetPixel(0, 0);
+                Color center = texture.GetPixel(20, 20);
+                Assert.That(corner.a, Is.Zero);
+                Assert.That(center.r, Is.EqualTo(tint.r).Within(0.002f));
+                Assert.That(center.g, Is.EqualTo(tint.g).Within(0.002f));
+                Assert.That(center.b, Is.EqualTo(tint.b).Within(0.002f));
+                Assert.That(center.a, Is.EqualTo(tint.a).Within(0.002f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
         private static PoseFrame CreateReliableFrame(double captureTimeMs)
         {
             PoseFrame frame = new PoseFrame(captureTimeMs);

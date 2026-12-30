@@ -46,6 +46,10 @@ namespace Dance.Gameplay
         private IPoseSource _poseSource;
         private UdpPoseSource _udpSource;
         private bool _ownsPoseSource;
+        private Texture2D _windowTexture;
+        private GUIStyle _windowStyle;
+        private GUIStyle _titleStyle;
+        private GUIStyle _statusStyle;
 
         public bool StartOnPlay
         {
@@ -233,17 +237,83 @@ namespace Dance.Gameplay
             return status;
         }
 
+        private void EnsureGuiStyles()
+        {
+            if (_windowStyle != null)
+            {
+                return;
+            }
+
+            const int radius = 7;
+            _windowTexture = CreateRoundedTexture(
+                40,
+                radius,
+                new Color(0.02f, 0.03f, 0.05f, 0.88f));
+            _windowStyle = new GUIStyle(GUI.skin.box);
+            _windowStyle.normal.background = _windowTexture;
+            _windowStyle.border = new RectOffset(radius, radius, radius, radius);
+            _titleStyle = new GUIStyle(GUI.skin.label);
+            _titleStyle.fontSize = 24;
+            _titleStyle.fontStyle = FontStyle.Bold;
+            _titleStyle.alignment = TextAnchor.MiddleCenter;
+            _titleStyle.normal.textColor = new Color(0.65f, 0.90f, 1.0f, 1.0f);
+            _statusStyle = new GUIStyle(GUI.skin.label);
+            _statusStyle.fontSize = 14;
+            _statusStyle.normal.textColor = new Color(0.88f, 0.94f, 1.0f, 1.0f);
+        }
+
+        public static Texture2D CreateRoundedTexture(int size, int radius, Color color)
+        {
+            if (size < 2)
+            {
+                throw new ArgumentOutOfRangeException(nameof(size));
+            }
+
+            if (radius <= 0 || radius >= size / 2)
+            {
+                throw new ArgumentOutOfRangeException(nameof(radius));
+            }
+
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color[] pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = Mathf.Max(
+                        0.0f,
+                        Mathf.Abs(x - (size - 1) * 0.5f) - (size * 0.5f - radius));
+                    float dy = Mathf.Max(
+                        0.0f,
+                        Mathf.Abs(y - (size - 1) * 0.5f) - (size * 0.5f - radius));
+                    float alpha = dx * dx + dy * dy <= radius * radius ? color.a : 0.0f;
+                    pixels[y * size + x] = new Color(color.r, color.g, color.b, alpha);
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.hideFlags = HideFlags.DontSave;
+            return texture;
+        }
+
         private void OnGUI()
         {
-            Rect targetRect = CalculateScreenRect(_previewRect, Screen.width, Screen.height);
-            Color previousColor = GUI.color;
-            GUI.color = new Color(0.02f, 0.03f, 0.05f, 0.75f);
-            GUI.DrawTexture(targetRect, Texture2D.whiteTexture);
-            GUI.color = previousColor;
-            GUI.Box(targetRect, "姿态调试");
+            EnsureGuiStyles();
+            Rect targetRect = CalculateScreenRect(
+                _previewRect, Screen.width, Screen.height);
+            GUI.Box(targetRect, GUIContent.none, _windowStyle);
             GUI.Label(
-                new Rect(targetRect.x + 8.0f, targetRect.y + 20.0f, targetRect.width - 16.0f, 52.0f),
-                StatusText);
+                new Rect(targetRect.x + 8.0f, targetRect.y + 2.0f, targetRect.width - 16.0f, 32.0f),
+                "实时姿态",
+                _titleStyle);
+            GUI.Label(
+                new Rect(targetRect.x + 10.0f, targetRect.y + 38.0f, targetRect.width - 20.0f, 52.0f),
+                StatusText,
+                _statusStyle);
 
             PoseFrame frame = _poseSource?.Latest;
 
@@ -332,6 +402,12 @@ namespace Dance.Gameplay
         private void OnDestroy()
         {
             StopPoseSource();
+
+            if (_windowTexture != null)
+            {
+                Destroy(_windowTexture);
+                _windowTexture = null;
+            }
         }
     }
 }
