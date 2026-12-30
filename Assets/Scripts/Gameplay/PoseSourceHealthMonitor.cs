@@ -54,8 +54,7 @@ namespace Dance.Gameplay
             }
         }
 
-        public bool ShouldPause => Status == PoseHealthStatus.FirstFrameTimeout ||
-            Status == PoseHealthStatus.FrameStalled ||
+        public bool ShouldPause => Status == PoseHealthStatus.FrameStalled ||
             Status == PoseHealthStatus.InvalidPackets ||
             Status == PoseHealthStatus.CaptureTimeRegressed ||
             Status == PoseHealthStatus.BackendExited;

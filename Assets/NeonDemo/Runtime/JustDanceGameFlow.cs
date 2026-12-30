@@ -620,6 +620,9 @@ namespace JustDanceLab.NeonDemo
 
         void OnCoreHealthChanged(PoseHealthStatus status, string message)
         {
+            if (status == PoseHealthStatus.FirstFrameTimeout)
+                return;
+
             if (status == PoseHealthStatus.Healthy ||
                 status == PoseHealthStatus.WaitingForFirstFrame)
             {

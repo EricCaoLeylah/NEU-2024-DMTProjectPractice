@@ -498,14 +498,14 @@ namespace Dance.Tests
         }
 
         [Test]
-        public void Tick_FirstFrameTimeoutThenRecovery_ResumesAutomatically()
+        public void Tick_FirstFrameTimeoutThenRecovery_ContinuesWithoutInterruption()
         {
             _referenceFrames[0].SetJoint(JointId.LeftShoulder, new Vector2(0.5f, 0.5f), 1.0f);
             DanceGameFlow flow = StartSong();
             _controller.PoseHealth.FirstFrameTimeoutMs = 100.0;
             _controller.Tick(100.0);
 
-            Assert.That(flow.State, Is.EqualTo(GameState.Paused));
+            Assert.That(flow.State, Is.EqualTo(GameState.Countdown));
             Assert.That(_controller.PoseHealth.Status, Is.EqualTo(PoseHealthStatus.FirstFrameTimeout));
 
             _poseSource.Advance(1000.0);

@@ -27,7 +27,7 @@ namespace Dance.Tests
                 Is.EqualTo(PoseHealthStatus.WaitingForFirstFrame));
             Assert.That(_monitor.Update(1.0, null),
                 Is.EqualTo(PoseHealthStatus.FirstFrameTimeout));
-            Assert.That(_monitor.ShouldPause, Is.True);
+            Assert.That(_monitor.ShouldPause, Is.False);
         }
 
         [Test]
