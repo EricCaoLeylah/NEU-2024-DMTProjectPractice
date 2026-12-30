@@ -334,6 +334,28 @@ namespace Dance.Gameplay
             }
         }
 
+        public static Vector2Int RotatePixelPosition(
+            int x,
+            int y,
+            int sourceWidth,
+            int sourceHeight,
+            int cameraRotation)
+        {
+            int rotation = (cameraRotation % 4 + 4) % 4;
+
+            switch (rotation)
+            {
+                case 1:
+                    return new Vector2Int(y, sourceWidth - 1 - x);
+                case 2:
+                    return new Vector2Int(sourceWidth - 1 - x, sourceHeight - 1 - y);
+                case 3:
+                    return new Vector2Int(sourceHeight - 1 - y, x);
+                default:
+                    return new Vector2Int(x, y);
+            }
+        }
+
         public static Rect CalculateAspectRect(Rect targetRect, int textureWidth, int textureHeight)
         {
             if (targetRect.width <= 0.0f || targetRect.height <= 0.0f)
@@ -595,26 +617,13 @@ namespace Dance.Gameplay
             {
                 for (int x = 0; x < sourceWidth; x++)
                 {
-                    int destinationX;
-                    int destinationY;
-
-                    switch (_cameraRotation)
-                    {
-                        case 1:
-                            destinationX = width - 1 - y;
-                            destinationY = x;
-                            break;
-                        case 2:
-                            destinationX = sourceWidth - 1 - x;
-                            destinationY = sourceHeight - 1 - y;
-                            break;
-                        default:
-                            destinationX = y;
-                            destinationY = height - 1 - x;
-                            break;
-                    }
-
-                    rotated[destinationY * width + destinationX] = source[y * sourceWidth + x];
+                    Vector2Int destination = RotatePixelPosition(
+                        x,
+                        y,
+                        sourceWidth,
+                        sourceHeight,
+                        _cameraRotation);
+                    rotated[destination.y * width + destination.x] = source[y * sourceWidth + x];
                 }
             }
 

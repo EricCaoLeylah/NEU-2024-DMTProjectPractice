@@ -62,6 +62,23 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void RotatePixelPosition_MatchesClockwiseNormalizedCoordinates()
+        {
+            const int sourceWidth = 320;
+            const int sourceHeight = 180;
+
+            Assert.That(
+                PoseDebugOverlay.RotatePixelPosition(80, 45, sourceWidth, sourceHeight, 1),
+                Is.EqualTo(new Vector2Int(45, 239)));
+            Assert.That(
+                PoseDebugOverlay.RotatePixelPosition(80, 45, sourceWidth, sourceHeight, 2),
+                Is.EqualTo(new Vector2Int(239, 134)));
+            Assert.That(
+                PoseDebugOverlay.RotatePixelPosition(80, 45, sourceWidth, sourceHeight, 3),
+                Is.EqualTo(new Vector2Int(134, 80)));
+        }
+
+        [Test]
         public void RotateCamera_WrapsAfterFourClicks()
         {
             for (int i = 0; i < 4; i++)
