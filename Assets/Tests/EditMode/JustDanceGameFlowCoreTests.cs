@@ -100,7 +100,7 @@ namespace Dance.Tests
             Assert.That(flow.coreController, Is.Not.Null);
             Assert.That(flow.cueStrip, Is.Not.Null);
             Assert.That(flow.cueStrip.scrollSpeed, Is.EqualTo(1.2f).Within(0.00001f));
-            Assert.That(flow.cueDemo.cueInterval, Is.EqualTo(2.2f).Within(0.00001f));
+            Assert.That(flow.cueDemo.cueInterval, Is.EqualTo(1.0f).Within(0.00001f));
             Assert.That(flow.coreStatusRoot, Is.Not.Null);
             Assert.That(flow.coreStatusLabel, Is.Not.Null);
             Assert.That(flow.coreStatusButton, Is.Not.Null);

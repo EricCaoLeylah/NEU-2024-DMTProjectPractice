@@ -25036,7 +25036,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JustDanceLab.NeonDemo.CoachCueDemoAnimator
   strip: {fileID: 867126219}
   loopDuration: 18
-  cueInterval: 2.2
+  cueInterval: 1
   firstCueAt: 0.4
   extraGeneratedLead: 7
   allowDepthShowcaseKey: 1
