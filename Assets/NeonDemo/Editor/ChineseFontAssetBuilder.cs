@@ -22,7 +22,8 @@ namespace JustDanceLab.NeonDemo.EditorTools
         // 所有界面字符串里实际出现的中文（含运行时会切换的提示、名次、次数、评级等）。
         // 配合可打印 ASCII，一起预先烘焙，避免进入 Play 后临时补字修改字体资产。
         const string ChineseCharacters =
-            "吧败般绑榜棒保备本变标不部菜查场车成程创次存错搭大单但当导到倒得地的等第点殿定动发法繁返方分感高歌个光还好很后回会混或击机级计记继绩加佳价简建渐键脚街结距开看控困来浪离历连留流录轮没每美面秒名命目难内你排配评普启前请曲驱全确热人认荣入若色尚稍生失时史使始示首属束数刷素算它台堂体条跳厅通外完为未无五舞误下先现向像斜新星行续选演耀页夜一已音用由油有于与语源再在暂造择掌找整正置中终重准资自字总最作";
+            "吧败般绑榜棒保备本变标不部菜查场车成程创次存错搭大单但当导到倒得地的等第点殿定动发法繁返方分感高歌个光还好很后回会混或击机级计记继绩加佳价简建渐键脚街结距开看控困来浪离历连留流录轮没每美面秒名命目难内你排配评普启前请曲驱全确热人认荣入若色尚稍生失时史使始示首属束数刷素算它台堂体条跳厅通外完为未无五舞误下先现向像斜新星行续选演耀页夜一已音用由油有于与语源再在暂造择掌找整正置中终重准资自字总最作" +
+            "姿态输常检测效玩家摄画进头帧超设备据停滞包采集戳视觉退出等待运恢复持收间";
 
         public static TMP_FontAsset EnsureChineseFont()
         {
@@ -96,7 +97,7 @@ namespace JustDanceLab.NeonDemo.EditorTools
         {
             StringBuilder prewarm = new StringBuilder();
             for (char c = ' '; c <= '~'; c++) prewarm.Append(c);
-            prewarm.Append("·…—");
+            prewarm.Append("·…—，。！？：；、");
             prewarm.Append(ChineseCharacters);
             return prewarm.ToString();
         }
