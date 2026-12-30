@@ -249,6 +249,7 @@ namespace JustDanceLab.NeonDemo
                     videoBackdrop.inputEnabled = false;
                     videoBackdrop.externallyControlled = true;
                     videoBackdrop.PlaybackClicked += OnVideoBackdropClicked;
+                    videoBackdrop.PlaybackExitRequested += ExitApplication;
                 }
                 coreController.SongPlaybackFailed += OnCoreFailure;
                 coreController.BackendStartupFailed += OnCoreFailure;
@@ -1287,8 +1288,21 @@ namespace JustDanceLab.NeonDemo
                 coreController.BackendStartupFailed -= OnCoreFailure;
                 coreController.PoseHealthChanged -= OnCoreHealthChanged;
             }
-            if (videoBackdrop != null) videoBackdrop.PlaybackClicked -= OnVideoBackdropClicked;
+            if (videoBackdrop != null)
+            {
+                videoBackdrop.PlaybackClicked -= OnVideoBackdropClicked;
+                videoBackdrop.PlaybackExitRequested -= ExitApplication;
+            }
             SubscribeCoreFlow(null);
+        }
+
+        void ExitApplication()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         void PauseVideoIfPlaying()

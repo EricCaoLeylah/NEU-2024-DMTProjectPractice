@@ -50,8 +50,12 @@ namespace Dance.Gameplay
         private UdpPoseSource _udpSource;
         private bool _ownsPoseSource;
         private Texture2D _windowTexture;
+        private Texture2D _iconButtonTexture;
+        private Texture2D _iconButtonHoverTexture;
+        private Texture2D _rotateIconTexture;
         private GUIStyle _windowStyle;
         private GUIStyle _titleStyle;
+        private GUIStyle _iconButtonStyle;
         private DanceGameController _danceGameController;
         private FakeDanceDemo _fakeDanceDemo;
         private UdpCameraPreviewReceiver _cameraPreview;
@@ -356,6 +360,20 @@ namespace Dance.Gameplay
             }
         }
 
+        public static float CalculatePreviewHeight(
+            float width,
+            int textureWidth,
+            int textureHeight,
+            float titleHeight)
+        {
+            if (width <= 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(width));
+            if (textureWidth <= 0 || textureHeight <= 0)
+                throw new ArgumentOutOfRangeException(nameof(textureWidth));
+
+            return titleHeight + width * textureHeight / textureWidth;
+        }
+
         public static Rect CalculateAspectRect(Rect targetRect, int textureWidth, int textureHeight)
         {
             if (targetRect.width <= 0.0f || targetRect.height <= 0.0f)
@@ -441,19 +459,34 @@ namespace Dance.Gameplay
                 return;
             }
 
-            const int radius = 7;
+            const int radius = 12;
             _windowTexture = CreateRoundedTexture(
-                40,
+                48,
                 radius,
-                new Color(0.02f, 0.03f, 0.05f, 0.88f));
+                new Color(0.02f, 0.05f, 0.08f, 0.94f));
+            _iconButtonTexture = CreateRoundedTexture(
+                48,
+                radius,
+                new Color(0.035f, 0.10f, 0.14f, 0.98f));
+            _iconButtonHoverTexture = CreateRoundedTexture(
+                48,
+                radius,
+                new Color(0.06f, 0.24f, 0.25f, 1.0f));
+            _rotateIconTexture = DanceIconTexture.CreateRotate();
             _windowStyle = new GUIStyle(GUI.skin.box);
             _windowStyle.normal.background = _windowTexture;
             _windowStyle.border = new RectOffset(radius, radius, radius, radius);
             _titleStyle = new GUIStyle(GUI.skin.label);
-            _titleStyle.fontSize = 24;
+            _titleStyle.fontSize = 20;
             _titleStyle.fontStyle = FontStyle.Bold;
             _titleStyle.alignment = TextAnchor.MiddleCenter;
-            _titleStyle.normal.textColor = new Color(0.65f, 0.90f, 1.0f, 1.0f);
+            _titleStyle.normal.textColor = new Color(0.45f, 0.90f, 0.88f, 1.0f);
+            _iconButtonStyle = new GUIStyle(GUI.skin.button);
+            _iconButtonStyle.normal.background = _iconButtonTexture;
+            _iconButtonStyle.hover.background = _iconButtonHoverTexture;
+            _iconButtonStyle.active.background = _iconButtonHoverTexture;
+            _iconButtonStyle.border = new RectOffset(radius, radius, radius, radius);
+            _iconButtonStyle.padding = new RectOffset(5, 5, 4, 4);
         }
 
         public static Texture2D CreateRoundedTexture(int size, int radius, Color color)
@@ -504,7 +537,7 @@ namespace Dance.Gameplay
             EnsureGuiStyles();
             Rect targetRect = CalculateScreenRect(
                 _previewRect, Screen.width, Screen.height);
-            const float titleHeight = 36.0f;
+            const float titleHeight = 44.0f;
             float collapsedWidth = Mathf.Min(170.0f, targetRect.width);
             Rect titleRect = Collapsed
                 ? new Rect(targetRect.x + targetRect.width - collapsedWidth, targetRect.y, collapsedWidth, titleHeight)
@@ -519,29 +552,6 @@ namespace Dance.Gameplay
                 }
 
                 return;
-            }
-
-            GUI.Box(targetRect, GUIContent.none, _windowStyle);
-
-            Rect collapseRect = new Rect(
-                titleRect.x,
-                titleRect.y,
-                Mathf.Max(80.0f, titleRect.width - 96.0f),
-                titleRect.height);
-            Rect rotateRect = new Rect(
-                titleRect.xMax - 92.0f,
-                titleRect.y + 2.0f,
-                88.0f,
-                titleRect.height - 4.0f);
-
-            if (GUI.Button(collapseRect, "实时姿态", _titleStyle))
-            {
-                ToggleCollapsed();
-            }
-
-            if (GUI.Button(rotateRect, "旋转 90°"))
-            {
-                RotateCamera();
             }
 
             if (_cameraPreview != null && _cameraPreview.TryConsumeLatest(out byte[] jpeg))
@@ -561,6 +571,42 @@ namespace Dance.Gameplay
                 }
             }
 
+            Texture2D displayTexture = _cameraRotation == 0
+                ? _cameraTexture
+                : _rotatedCameraTexture;
+
+            if (displayTexture != null)
+            {
+                targetRect.height = CalculatePreviewHeight(
+                    targetRect.width,
+                    displayTexture.width,
+                    displayTexture.height,
+                    titleHeight);
+            }
+
+            GUI.Box(targetRect, GUIContent.none, _windowStyle);
+
+            Rect collapseRect = new Rect(
+                titleRect.x,
+                titleRect.y,
+                Mathf.Max(80.0f, titleRect.width - 96.0f),
+                titleRect.height);
+            Rect rotateRect = new Rect(
+                titleRect.xMax - 48.0f,
+                titleRect.y + 3.0f,
+                44.0f,
+                titleRect.height - 6.0f);
+
+            if (GUI.Button(collapseRect, "实时姿态", _titleStyle))
+            {
+                ToggleCollapsed();
+            }
+
+            if (GUI.Button(rotateRect, new GUIContent(_rotateIconTexture), _iconButtonStyle))
+            {
+                RotateCamera();
+            }
+
             Rect contentRect = new Rect(
                 targetRect.x,
                 targetRect.y + titleHeight,
@@ -569,10 +615,6 @@ namespace Dance.Gameplay
             GUI.BeginGroup(contentRect);
             Rect localRect = new Rect(0.0f, 0.0f, contentRect.width, contentRect.height);
             Rect skeletonRect = localRect;
-
-            Texture2D displayTexture = _cameraRotation == 0
-                ? _cameraTexture
-                : _rotatedCameraTexture;
 
             if (displayTexture != null)
             {
@@ -745,6 +787,9 @@ namespace Dance.Gameplay
                 Destroy(_windowTexture);
                 _windowTexture = null;
             }
+            if (_iconButtonTexture != null) Destroy(_iconButtonTexture);
+            if (_iconButtonHoverTexture != null) Destroy(_iconButtonHoverTexture);
+            if (_rotateIconTexture != null) Destroy(_rotateIconTexture);
         }
     }
 }

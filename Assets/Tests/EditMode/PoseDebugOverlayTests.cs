@@ -90,6 +90,16 @@ namespace Dance.Tests
         }
 
         [Test]
+        public void CalculatePreviewHeight_MatchesCameraAspect()
+        {
+            float landscape = PoseDebugOverlay.CalculatePreviewHeight(320.0f, 320, 180, 44.0f);
+            float portrait = PoseDebugOverlay.CalculatePreviewHeight(320.0f, 180, 320, 44.0f);
+
+            Assert.That(landscape, Is.EqualTo(224.0f).Within(0.001f));
+            Assert.That(portrait, Is.EqualTo(44.0f + 320.0f * 320.0f / 180.0f).Within(0.001f));
+        }
+
+        [Test]
         public void CalculateAspectRect_PreservesCameraAspectAndCentersImage()
         {
             Rect result = PoseDebugOverlay.CalculateAspectRect(

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using Dance.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -45,6 +46,7 @@ namespace JustDanceLab.NeonDemo
         [NonSerialized] public bool inputEnabled = true;
         public bool externallyControlled;
         public event Action<Vector2> PlaybackClicked;
+        public event Action PlaybackExitRequested;
 
         [Tooltip("压暗画面，保证星星、评语和领舞小人清楚。0 = 原始亮度，0.14 = 稍微压暗。")]
         [Range(0f, 0.6f)]
@@ -83,6 +85,11 @@ namespace JustDanceLab.NeonDemo
         bool listenersBound;
         bool corePlaybackActionVisible;
         bool corePlaybackActionPaused;
+        RawImage actionIcon;
+        Texture2D pauseIcon;
+        Texture2D playIcon;
+        Texture2D exitIcon;
+        GameObject exitButton;
         string currentFile = "";
         string lastDirectory = "";
         Vector2 lastFittedRectSize;
@@ -147,13 +154,38 @@ namespace JustDanceLab.NeonDemo
             BindListeners();
             HideSurfaceAndReleaseTexture();
 
+            pauseIcon = DanceIconTexture.CreatePause();
+            playIcon = DanceIconTexture.CreatePlay();
+            exitIcon = DanceIconTexture.CreateExit();
+
             if (statusBadge != null)
             {
+                RectTransform badgeRect = statusBadge.GetComponent<RectTransform>();
+                badgeRect.sizeDelta = new Vector2(88.0f, 88.0f);
                 Button actionButton = statusBadge.GetComponent<Button>();
                 if (actionButton == null) actionButton = statusBadge.AddComponent<Button>();
                 actionButton.targetGraphic = statusPanel;
                 actionButton.onClick.AddListener(OnPlaybackActionButtonClicked);
                 if (statusPanel != null) statusPanel.raycastTarget = true;
+
+                if (statusLabel != null)
+                {
+                    GameObject iconObject = new GameObject(
+                        "ActionIcon",
+                        typeof(RectTransform),
+                        typeof(CanvasRenderer),
+                        typeof(RawImage));
+                    iconObject.transform.SetParent(statusBadge.transform, false);
+                    actionIcon = iconObject.GetComponent<RawImage>();
+                    actionIcon.raycastTarget = false;
+                    actionIcon.rectTransform.anchorMin = Vector2.zero;
+                    actionIcon.rectTransform.anchorMax = Vector2.one;
+                    actionIcon.rectTransform.offsetMin = new Vector2(10.0f, 10.0f);
+                    actionIcon.rectTransform.offsetMax = new Vector2(-10.0f, -10.0f);
+                    statusLabel.gameObject.SetActive(false);
+                }
+
+                CreateExitButton();
             }
 
             RefreshUi();
@@ -197,6 +229,9 @@ namespace JustDanceLab.NeonDemo
                 player.Stop();
                 if (player.targetTexture == videoTexture) player.targetTexture = null;
             }
+            if (pauseIcon != null) Destroy(pauseIcon);
+            if (playIcon != null) Destroy(playIcon);
+            if (exitIcon != null) Destroy(exitIcon);
             ReleaseTexture();
         }
 
@@ -639,6 +674,60 @@ namespace JustDanceLab.NeonDemo
             RefreshUi();
         }
 
+        void CreateExitButton()
+        {
+            RectTransform badgeRect = statusBadge.GetComponent<RectTransform>();
+            exitButton = new GameObject(
+                "ExitDanceButton",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(Button));
+            exitButton.layer = statusBadge.layer;
+            exitButton.transform.SetParent(statusBadge.transform.parent, false);
+
+            RectTransform exitRect = exitButton.GetComponent<RectTransform>();
+            exitRect.anchorMin = badgeRect.anchorMin;
+            exitRect.anchorMax = badgeRect.anchorMax;
+            exitRect.pivot = badgeRect.pivot;
+            exitRect.anchoredPosition = badgeRect.anchoredPosition + new Vector2(100.0f, 0.0f);
+            exitRect.sizeDelta = badgeRect.sizeDelta;
+
+            Image background = exitButton.GetComponent<Image>();
+            background.sprite = statusPanel.sprite;
+            background.type = statusPanel.type;
+            background.color = statusPanel.color;
+            Button button = exitButton.GetComponent<Button>();
+            button.targetGraphic = background;
+            button.onClick.AddListener(OnExitButtonClicked);
+
+            GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            iconObject.transform.SetParent(exitButton.transform, false);
+            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+            iconRect.anchorMin = Vector2.zero;
+            iconRect.anchorMax = Vector2.one;
+            iconRect.offsetMin = new Vector2(10.0f, 10.0f);
+            iconRect.offsetMax = new Vector2(-10.0f, -10.0f);
+            RawImage icon = iconObject.GetComponent<RawImage>();
+            icon.texture = exitIcon;
+            icon.raycastTarget = false;
+        }
+
+        void OnExitButtonClicked()
+        {
+            if (externallyControlled)
+            {
+                PlaybackExitRequested?.Invoke();
+                return;
+            }
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         void OnPlaybackActionButtonClicked()
         {
             if (externallyControlled)
@@ -662,10 +751,11 @@ namespace JustDanceLab.NeonDemo
             if (externallyControlled)
             {
                 if (statusBadge != null) statusBadge.SetActive(corePlaybackActionVisible);
-                if (statusLabel != null)
+                if (exitButton != null) exitButton.SetActive(corePlaybackActionVisible);
+                if (actionIcon != null)
                 {
-                    statusLabel.text = corePlaybackActionPaused ? "继续" : "暂停";
-                    statusLabel.color = NormalLabelColor;
+                    actionIcon.enabled = true;
+                    actionIcon.texture = corePlaybackActionPaused ? playIcon : pauseIcon;
                 }
                 return;
             }
@@ -689,8 +779,12 @@ namespace JustDanceLab.NeonDemo
 
             bool showStatus = !string.IsNullOrEmpty(status);
             if (statusBadge != null) statusBadge.SetActive(showStatus);
+            if (exitButton != null) exitButton.SetActive(showStatus);
+            if (actionIcon != null) actionIcon.enabled = false;
             if (statusLabel != null)
             {
+                statusLabel.gameObject.SetActive(true);
+                statusLabel.enabled = true;
                 statusLabel.text = status;
                 statusLabel.color = error ? ErrorLabelColor : NormalLabelColor;
             }
