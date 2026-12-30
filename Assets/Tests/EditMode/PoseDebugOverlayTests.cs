@@ -19,6 +19,7 @@ namespace Dance.Tests
             _overlay = _gameObject.AddComponent<PoseDebugOverlay>();
             _overlay.StartOnPlay = false;
             _overlay.Port = 0;
+            _overlay.CameraPreviewPort = 0;
         }
 
         [TearDown]
@@ -39,6 +40,20 @@ namespace Dance.Tests
                 2000.0f);
 
             Assert.That(result, Is.EqualTo(new Rect(500.0f, 200.0f, 250.0f, 800.0f)));
+        }
+
+        [Test]
+        public void CalculateAspectRect_PreservesCameraAspectAndCentersImage()
+        {
+            Rect result = PoseDebugOverlay.CalculateAspectRect(
+                new Rect(100.0f, 200.0f, 320.0f, 800.0f),
+                320,
+                180);
+
+            Assert.That(result.width, Is.EqualTo(320.0f).Within(0.001f));
+            Assert.That(result.height, Is.EqualTo(180.0f).Within(0.001f));
+            Assert.That(result.x, Is.EqualTo(100.0f).Within(0.001f));
+            Assert.That(result.y, Is.EqualTo(510.0f).Within(0.001f));
         }
 
         [Test]
@@ -97,6 +112,7 @@ namespace Dance.Tests
             Assert.That(_overlay.UdpSource, Is.Not.Null);
             Assert.That(_overlay.UdpSource.Port, Is.Zero);
             Assert.That(_overlay.UdpSource.IsRunning, Is.True);
+            Assert.That(_overlay.IsCameraPreviewRunning, Is.True);
         }
 
         [Test]
@@ -112,6 +128,16 @@ namespace Dance.Tests
             Assert.That(_overlay.UdpSource, Is.SameAs(udpSource));
             Assert.That(_overlay.OwnsPoseSource, Is.True);
             Assert.That(udpSource.IsRunning, Is.True);
+        }
+
+        [Test]
+        public void StopCameraPreview_StopsReceiver()
+        {
+            _overlay.StartCameraPreview();
+
+            _overlay.StopCameraPreview();
+
+            Assert.That(_overlay.IsCameraPreviewRunning, Is.False);
         }
 
         [Test]

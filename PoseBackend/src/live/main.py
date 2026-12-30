@@ -41,6 +41,8 @@ from src.live.keypoints import (
 
 from src.live.udp_sender import UdpSender
 
+from src.live.camera_preview import CameraPreviewSender
+
 
 # ==========================================
 # 2. 默认运行参数
@@ -115,6 +117,12 @@ def parse_arguments():
         default=DEFAULT_FPS
     )
 
+    parser.add_argument(
+        "--preview-port",
+        type=int,
+        default=5056
+    )
+
     # 是否关闭调试窗口
     parser.add_argument(
         "--no-preview",
@@ -132,6 +140,12 @@ def parse_arguments():
 
     if not 1 <= args.port <= 65535:
         parser.error("端口必须在1到65535之间")
+
+    if not 1 <= args.preview_port <= 65535:
+        parser.error("预览端口必须在1到65535之间")
+
+    if args.preview_port == args.port:
+        parser.error("预览端口不能与姿态端口相同")
 
     if args.duration < 0:
         parser.error("运行时间不能小于0")
@@ -309,6 +323,8 @@ def main():
 
     print(f"目标端口：{args.port}")
 
+    print(f"预览端口：{args.preview_port}")
+
     print(f"摄像头编号：{args.camera}")
 
     print(f"目标分辨率：{args.width} x {args.height}")
@@ -362,7 +378,8 @@ def main():
         with (
             PoseDetector() as detector,
             Camera(camera_config) as camera,
-            UdpSender(args.host, args.port) as sender
+            UdpSender(args.host, args.port) as sender,
+            CameraPreviewSender(args.host, args.preview_port) as preview_sender
         ):
 
             print("人体识别模型加载成功")
@@ -455,6 +472,16 @@ def main():
                             print(
                                 f"UDP发送异常：{error}"
                             )
+
+                    if total_frames % 3 == 0:
+
+                        try:
+
+                            preview_sender.send(frame)
+
+                        except (OSError, ValueError):
+
+                            pass
 
                     # ==========================
                     # 12. 更新统计数据

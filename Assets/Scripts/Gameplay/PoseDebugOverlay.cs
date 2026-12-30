@@ -43,6 +43,7 @@ namespace Dance.Gameplay
         [SerializeField] private bool _mirrorX = true;
         [SerializeField, Range(0f, 1f)] private float _confidenceThreshold = 0.5f;
         [SerializeField] private Rect _previewRect = new Rect(0.68f, 0.02f, 0.30f, 0.42f);
+        [SerializeField] private int _cameraPreviewPort = 5056;
 
         private IPoseSource _poseSource;
         private UdpPoseSource _udpSource;
@@ -52,6 +53,8 @@ namespace Dance.Gameplay
         private GUIStyle _titleStyle;
         private DanceGameController _danceGameController;
         private FakeDanceDemo _fakeDanceDemo;
+        private UdpCameraPreviewReceiver _cameraPreview;
+        private Texture2D _cameraTexture;
 
         public bool StartOnPlay
         {
@@ -82,6 +85,15 @@ namespace Dance.Gameplay
             get => _previewRect;
             set => _previewRect = value;
         }
+
+        public int CameraPreviewPort
+        {
+            get => _cameraPreviewPort;
+            set => _cameraPreviewPort = value;
+        }
+
+        public bool IsCameraPreviewRunning => _cameraPreview != null && _cameraPreview.IsRunning;
+        public long CameraPreviewFrameCount => _cameraPreview?.ReceivedFrameCount ?? 0;
 
         public IPoseSource PoseSource => _poseSource;
         public UdpPoseSource UdpSource => _udpSource;
@@ -136,6 +148,44 @@ namespace Dance.Gameplay
             if (_startOnPlay)
             {
                 StartDefaultSource();
+            }
+
+            StartCameraPreview();
+        }
+
+        public void StartCameraPreview()
+        {
+            if (_cameraPreview != null)
+            {
+                return;
+            }
+
+            UdpCameraPreviewReceiver receiver = new UdpCameraPreviewReceiver(_cameraPreviewPort);
+
+            try
+            {
+                receiver.Start();
+                _cameraPreview = receiver;
+            }
+            catch
+            {
+                receiver.Dispose();
+                throw;
+            }
+        }
+
+        public void StopCameraPreview()
+        {
+            if (_cameraPreview != null)
+            {
+                _cameraPreview.Dispose();
+                _cameraPreview = null;
+            }
+
+            if (_cameraTexture != null)
+            {
+                Destroy(_cameraTexture);
+                _cameraTexture = null;
             }
         }
 
@@ -219,6 +269,30 @@ namespace Dance.Gameplay
             return new Vector2(
                 targetRect.x + x * targetRect.width,
                 targetRect.y + normalizedPosition.y * targetRect.height);
+        }
+
+        public static Rect CalculateAspectRect(Rect targetRect, int textureWidth, int textureHeight)
+        {
+            if (targetRect.width <= 0.0f || targetRect.height <= 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(targetRect));
+            if (textureWidth <= 0 || textureHeight <= 0)
+                throw new ArgumentOutOfRangeException(nameof(textureWidth));
+
+            float textureAspect = (float)textureWidth / textureHeight;
+            float targetAspect = targetRect.width / targetRect.height;
+            float width = targetRect.width;
+            float height = targetRect.height;
+
+            if (targetAspect > textureAspect)
+                width = height * textureAspect;
+            else
+                height = width / textureAspect;
+
+            return new Rect(
+                targetRect.x + (targetRect.width - width) * 0.5f,
+                targetRect.y + (targetRect.height - height) * 0.5f,
+                width,
+                height);
         }
 
         public static int CountReliableJoints(PoseFrame frame, float confidenceThreshold)
@@ -369,20 +443,54 @@ namespace Dance.Gameplay
                 ToggleCollapsed();
             }
 
-            PoseFrame frame = _poseSource?.Latest;
-
-            if (frame == null)
+            if (_cameraPreview != null && _cameraPreview.TryConsumeLatest(out byte[] jpeg))
             {
-                return;
+                if (_cameraTexture == null)
+                {
+                    _cameraTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                    _cameraTexture.hideFlags = HideFlags.DontSave;
+                }
+
+                _cameraTexture.LoadImage(jpeg, false);
             }
 
-            DrawSkeleton(
-                frame,
-                new Rect(
-                    targetRect.x,
-                    targetRect.y + titleHeight,
-                    targetRect.width,
-                    targetRect.height - titleHeight));
+            Rect contentRect = new Rect(
+                targetRect.x,
+                targetRect.y + titleHeight,
+                targetRect.width,
+                targetRect.height - titleHeight);
+            Rect skeletonRect = contentRect;
+
+            if (_cameraTexture != null)
+            {
+                skeletonRect = CalculateAspectRect(
+                    contentRect,
+                    _cameraTexture.width,
+                    _cameraTexture.height);
+                DrawCameraPreview(skeletonRect);
+            }
+
+            PoseFrame frame = _poseSource?.Latest;
+
+            if (frame != null)
+            {
+                DrawSkeleton(frame, skeletonRect);
+            }
+        }
+
+        private void DrawCameraPreview(Rect targetRect)
+        {
+            Matrix4x4 previousMatrix = GUI.matrix;
+
+            if (_mirrorX)
+            {
+                GUIUtility.ScaleAroundPivot(
+                    new Vector2(-1.0f, 1.0f),
+                    new Vector2(targetRect.x + targetRect.width * 0.5f, targetRect.y));
+            }
+
+            GUI.DrawTexture(targetRect, _cameraTexture, ScaleMode.StretchToFill);
+            GUI.matrix = previousMatrix;
         }
 
         private void DrawSkeleton(PoseFrame frame, Rect targetRect)
@@ -457,11 +565,13 @@ namespace Dance.Gameplay
         private void OnApplicationQuit()
         {
             StopPoseSource();
+            StopCameraPreview();
         }
 
         private void OnDestroy()
         {
             StopPoseSource();
+            StopCameraPreview();
 
             if (_windowTexture != null)
             {

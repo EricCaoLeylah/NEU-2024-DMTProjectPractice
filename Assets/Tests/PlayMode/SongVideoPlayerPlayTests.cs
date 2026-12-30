@@ -74,7 +74,7 @@ namespace Dance.Tests.PlayMode
                     $"health={core.PoseHealth.Status}");
                 Assert.That(video.IsPlaying, Is.True);
 
-                core.PauseSong();
+                flow.videoBackdrop.statusBadge.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
                 yield return null;
                 double pausedAt = video.SongTimeMs;
                 yield return new WaitForSecondsRealtime(0.3f);
@@ -83,7 +83,7 @@ namespace Dance.Tests.PlayMode
                 Assert.That(video.IsPlaying, Is.False);
                 Assert.That(video.SongTimeMs, Is.EqualTo(pausedAt).Within(50.0));
 
-                core.ResumeSong();
+                flow.videoBackdrop.statusBadge.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
                 yield return new WaitForSecondsRealtime(0.3f);
 
                 Assert.That(core.CurrentSong.State, Is.EqualTo(GameState.Playing));

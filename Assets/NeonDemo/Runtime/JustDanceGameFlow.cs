@@ -169,6 +169,7 @@ namespace JustDanceLab.NeonDemo
         float danceStartedAt;
         bool waitingForVideoStart;
         float coreStatusHideAfter;
+        int lastPauseInputFrame = -1;
         int boardSongIndex;
         Color lastGradeColor = Color.white;
 
@@ -247,6 +248,7 @@ namespace JustDanceLab.NeonDemo
                     videoBackdrop.startPlayback = false;
                     videoBackdrop.inputEnabled = false;
                     videoBackdrop.externallyControlled = true;
+                    videoBackdrop.PlaybackClicked += OnVideoBackdropClicked;
                 }
                 coreController.SongPlaybackFailed += OnCoreFailure;
                 coreController.BackendStartupFailed += OnCoreFailure;
@@ -506,6 +508,29 @@ namespace JustDanceLab.NeonDemo
                     coreFlow.Score.TotalScore,
                     songVideo.DurationMs,
                     coreFlow.JudgementIntervalMs));
+            }
+        }
+
+        void OnVideoBackdropClicked()
+        {
+            if (!useCoreGameplay || State != GameFlowState.Dancing ||
+                coreController == null || coreFlow == null ||
+                lastPauseInputFrame == Time.frameCount) return;
+
+            lastPauseInputFrame = Time.frameCount;
+
+            if (coreFlow.State == GameState.Paused)
+            {
+                if (!coreController.PoseHealth.ShouldPause)
+                {
+                    coreController.ResumeSong();
+                    if (videoBackdrop != null) videoBackdrop.SetCorePlaybackAction(true, false);
+                }
+            }
+            else if (coreFlow.State == GameState.Playing)
+            {
+                coreController.PauseSong();
+                if (videoBackdrop != null) videoBackdrop.SetCorePlaybackAction(true, true);
             }
         }
 
@@ -804,7 +829,7 @@ namespace JustDanceLab.NeonDemo
                 if (videoBackdrop != null)
                 {
                     videoBackdrop.inputEnabled = false;
-                    SetVideoControlsVisible(false);
+                    videoBackdrop.SetCorePlaybackAction(true, false);
                 }
                 if (starWidget != null) starWidget.ResetForNewRound();
                 if (cueStrip != null)
@@ -1259,6 +1284,7 @@ namespace JustDanceLab.NeonDemo
                 coreController.BackendStartupFailed -= OnCoreFailure;
                 coreController.PoseHealthChanged -= OnCoreHealthChanged;
             }
+            if (videoBackdrop != null) videoBackdrop.PlaybackClicked -= OnVideoBackdropClicked;
             SubscribeCoreFlow(null);
         }
 
@@ -1272,8 +1298,12 @@ namespace JustDanceLab.NeonDemo
         void SetVideoControlsVisible(bool visible)
         {
             if (videoBackdrop == null) return;
-            if (!visible && videoBackdrop.statusBadge != null)
-                videoBackdrop.statusBadge.SetActive(false);
+            if (!visible)
+            {
+                videoBackdrop.SetCorePlaybackAction(false, false);
+                if (videoBackdrop.statusBadge != null)
+                    videoBackdrop.statusBadge.SetActive(false);
+            }
         }
 
         void ShowDanceHud()

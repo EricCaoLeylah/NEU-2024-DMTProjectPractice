@@ -44,6 +44,7 @@ namespace JustDanceLab.NeonDemo
 
         [NonSerialized] public bool inputEnabled = true;
         public bool externallyControlled;
+        public event Action PlaybackClicked;
 
         [Tooltip("压暗画面，保证星星、评语和领舞小人清楚。0 = 原始亮度，0.14 = 稍微压暗。")]
         [Range(0f, 0.6f)]
@@ -80,6 +81,8 @@ namespace JustDanceLab.NeonDemo
         bool fallbackAttempted;
         bool pickerOpen;
         bool listenersBound;
+        bool corePlaybackActionVisible;
+        bool corePlaybackActionPaused;
         string currentFile = "";
         string lastDirectory = "";
         Vector2 lastFittedRectSize;
@@ -143,6 +146,16 @@ namespace JustDanceLab.NeonDemo
             ConfigurePlayer();
             BindListeners();
             HideSurfaceAndReleaseTexture();
+
+            if (statusBadge != null)
+            {
+                Button actionButton = statusBadge.GetComponent<Button>();
+                if (actionButton == null) actionButton = statusBadge.AddComponent<Button>();
+                actionButton.targetGraphic = statusPanel;
+                actionButton.onClick.AddListener(OnPlaybackActionButtonClicked);
+                if (statusPanel != null) statusPanel.raycastTarget = true;
+            }
+
             RefreshUi();
         }
 
@@ -567,7 +580,7 @@ namespace JustDanceLab.NeonDemo
             }
         }
 
-        /// <summary>空格键或点击画面：暂停 / 继续。</summary>
+        /// <summary>空格键或点击事件：暂停 / 继续；外部控制模式转发给核心流程。</summary>
         public void TogglePause()
         {
             if (player == null) return;
@@ -608,7 +621,15 @@ namespace JustDanceLab.NeonDemo
         public void OnPointerClick(PointerEventData eventData)
         {
             if (eventData == null || eventData.button != PointerEventData.InputButton.Left) return;
-            if (state == State.Playing || state == State.Paused) TogglePause();
+            if (state != State.Playing && state != State.Paused) return;
+
+            if (externallyControlled)
+            {
+                PlaybackClicked?.Invoke();
+                return;
+            }
+
+            TogglePause();
         }
 
         void ShowPickerNotice(string text, bool error)
@@ -618,8 +639,37 @@ namespace JustDanceLab.NeonDemo
             RefreshUi();
         }
 
+        void OnPlaybackActionButtonClicked()
+        {
+            if (externallyControlled)
+            {
+                PlaybackClicked?.Invoke();
+                return;
+            }
+
+            TogglePause();
+        }
+
+        public void SetCorePlaybackAction(bool visible, bool paused)
+        {
+            corePlaybackActionVisible = visible;
+            corePlaybackActionPaused = paused;
+            RefreshUi();
+        }
+
         void RefreshUi()
         {
+            if (externallyControlled)
+            {
+                if (statusBadge != null) statusBadge.SetActive(corePlaybackActionVisible);
+                if (statusLabel != null)
+                {
+                    statusLabel.text = corePlaybackActionPaused ? "继续" : "暂停";
+                    statusLabel.color = NormalLabelColor;
+                }
+                return;
+            }
+
             string status = "";
             bool error = false;
             if (!string.IsNullOrEmpty(noticeText))
