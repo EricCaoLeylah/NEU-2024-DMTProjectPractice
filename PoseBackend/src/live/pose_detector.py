@@ -11,6 +11,7 @@
 """
 
 import cv2
+import sys
 import time
 import mediapipe as mp
 
@@ -22,12 +23,13 @@ from dataclasses import dataclass
 # 1. 获取项目路径
 # ==========================================
 
-# 当前文件位于：
-# PoseBackend/src/live/pose_detector.py
-#
-# 向上返回三级目录，得到PoseBackend
+# 源码运行时向上返回三级目录；冻结运行时从EXE旁读取模型
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parents[2]
+)
 
 # 模型文件路径
 MODEL_PATH = (

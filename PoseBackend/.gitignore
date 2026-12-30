@@ -5,6 +5,11 @@
 __pycache__/
 *.pyc
 
+# PyInstaller构建产物
+build/
+dist/
+*.spec
+
 # PyCharm配置
 .idea/
 

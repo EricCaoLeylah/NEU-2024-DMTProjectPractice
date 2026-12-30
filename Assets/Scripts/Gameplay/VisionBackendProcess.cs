@@ -12,6 +12,7 @@ namespace Dance.Gameplay
         private readonly string _mainPath;
         private readonly string _host;
         private readonly int _port;
+        private readonly bool _usesPackagedExecutable;
         private Process _process;
 
         public VisionBackendProcess(
@@ -43,20 +44,25 @@ namespace Dance.Gameplay
             }
 
             _mainPath = Path.Combine(_backendDirectory, "src", "live", "main.py");
+            string packagedExecutable = Path.Combine(_backendDirectory, "DanceVisionPose.exe");
+            _usesPackagedExecutable = string.IsNullOrWhiteSpace(pythonExecutable) &&
+                                      File.Exists(packagedExecutable);
 
-            if (!File.Exists(_mainPath))
+            if (!_usesPackagedExecutable && !File.Exists(_mainPath))
             {
                 throw new FileNotFoundException("The backend main script was not found.", _mainPath);
             }
 
-            _pythonExecutable = string.IsNullOrWhiteSpace(pythonExecutable)
-                ? Path.Combine(_backendDirectory, ".venv", "Scripts", "python.exe")
-                : pythonExecutable;
+            _pythonExecutable = _usesPackagedExecutable
+                ? packagedExecutable
+                : string.IsNullOrWhiteSpace(pythonExecutable)
+                    ? Path.Combine(_backendDirectory, ".venv", "Scripts", "python.exe")
+                    : pythonExecutable;
 
             if (string.IsNullOrWhiteSpace(pythonExecutable) && !File.Exists(_pythonExecutable))
             {
                 throw new FileNotFoundException(
-                    "The backend virtual environment was not found. Run setup.bat first.",
+                    "The offline backend or virtual environment was not found.",
                     _pythonExecutable);
             }
 
@@ -86,6 +92,8 @@ namespace Dance.Gameplay
             }
         }
 
+        public bool UsesPackagedExecutable => _usesPackagedExecutable;
+
         public event Action<string> OutputReceived;
         public event Action<string> ErrorReceived;
         public event Action<int> Exited;
@@ -103,7 +111,9 @@ namespace Dance.Gameplay
                 ProcessStartInfo startInfo = new ProcessStartInfo
                 {
                     FileName = _pythonExecutable,
-                    Arguments = $"-u \"{_mainPath}\" --host {_host} --port {_port} --no-preview",
+                    Arguments = _usesPackagedExecutable
+                        ? $"--host {_host} --port {_port} --no-preview"
+                        : $"-u \"{_mainPath}\" --host {_host} --port {_port} --no-preview",
                     WorkingDirectory = _backendDirectory,
                     UseShellExecute = false,
                     CreateNoWindow = true,

@@ -49,7 +49,9 @@
 
 ## 构建与发布
 
-- TODO: B20 说明 Python 后端和依赖如何随程序分发。
-- TODO: B21 记录 Windows64、1080×1920 全屏构建和启动参数。
-- TODO: B23 说明曲库、谱面、封面和歌曲配置的放置方式。
+- 开发机先运行 `PoseBackend/setup.bat`，再执行 `.venv\Scripts\python.exe -m pip install -r PoseBackend/requirements-build.txt` 安装构建工具。运行 `PoseBackend/build.bat` 后，离线后端生成在 `PoseBackend/dist/DanceVisionPose/`。
+- Unity 菜单 `Dance/Build Windows Release` 使用 `Assets/NeonDemo/CoachCueDemo.unity` 构建 Windows64 Release，设置 1080×1920，并将冻结后端、模型和 `StartDance.bat` 复制到输出目录。命令行可调用 `Dance.Editor.DanceReleaseBuilder.BuildWindows64`，通过 `-buildOutput` 指定 EXE 路径。
+- 发布目录中的 `Dance.exe` 与 `PoseBackend/DanceVisionPose.exe` 同级。直接双击 `Dance.exe` 即可启动游戏和后端；`StartDance.bat` 仅提供文件检查及竖屏启动参数。目标电脑无需安装 Python、PyInstaller 或联网。
+- `PoseBackend/models/pose_landmarker_lite.task` 必须随包保留。视频和谱面由 Unity 复制到 `Dance_Data/StreamingAssets/Songs/`；本地视频 `dance_01.mp4` 不进入 Git，构建前必须放到 `Assets/StreamingAssets/Songs/dance_01/`。
+- 开发场景仍可直接使用 `PoseBackend/.venv`。`VisionBackendProcess` 优先启动同目录的 `DanceVisionPose.exe`，没有冻结后端时回退到 `.venv/Scripts/python.exe`。
 - TODO: B25 记录 GitHub Release、备份演示视频和最终交付清单。

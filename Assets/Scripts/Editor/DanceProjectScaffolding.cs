@@ -54,7 +54,7 @@ namespace Dance.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, CoreDemoScenePath);
 
-            // TODO: B24 场景内容稳定后，将正式主场景加入 Editor Build Settings。
+            // 正式主场景由 DanceReleaseBuilder 在 Windows 发布构建时写入 Editor Build Settings。
         }
 
         [MenuItem("Dance/Configure UI Core Integration")]

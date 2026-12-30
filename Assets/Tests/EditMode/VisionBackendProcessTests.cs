@@ -113,5 +113,28 @@ namespace Dance.Tests
             Assert.Throws<FileNotFoundException>(
                 () => new VisionBackendProcess(_backendDirectory, "python"));
         }
+
+        [Test]
+        public void Constructor_PackagedBackend_DoesNotRequirePythonOrMainScript()
+        {
+            File.Delete(_mainPath);
+            File.WriteAllBytes(
+                Path.Combine(_backendDirectory, "DanceVisionPose.exe"),
+                Array.Empty<byte>());
+
+            VisionBackendProcess backend = new VisionBackendProcess(_backendDirectory);
+
+            Assert.That(backend.UsesPackagedExecutable, Is.True);
+        }
+
+        [Test]
+        public void Constructor_ExplicitPython_KeepsSourceBackendMode()
+        {
+            File.WriteAllBytes(
+                Path.Combine(_backendDirectory, "DanceVisionPose.exe"),
+                Array.Empty<byte>());
+
+            Assert.That(_backend.UsesPackagedExecutable, Is.False);
+        }
     }
 }
