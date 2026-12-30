@@ -69,8 +69,8 @@ namespace JustDanceLab.NeonDemo.EditorTools
             flow.songs = CreateSongs();
             flow.songCovers = new[] { cover0, cover1, cover2 };
             flow.countdownSeconds = 3f;
-            if (cueDemo != null) cueDemo.cueInterval = 1.0f;
-            if (strip != null) strip.scrollSpeed = 1.2f;
+            if (cueDemo != null) cueDemo.cueInterval = 0.5f;
+            if (strip != null) strip.scrollSpeed = 2.4f;
             if (video != null) video.startPlayback = false;
             Dance.Editor.DanceProjectScaffolding.ConfigureCoreUi(flow);
 

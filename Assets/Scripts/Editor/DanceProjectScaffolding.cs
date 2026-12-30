@@ -102,8 +102,8 @@ namespace Dance.Editor
             flow.videoBackdrop.startPlayback = false;
             flow.videoBackdrop.inputEnabled = false;
             flow.videoBackdrop.externallyControlled = true;
-            if (flow.cueStrip != null) flow.cueStrip.scrollSpeed = 1.2f;
-            if (flow.cueDemo != null) flow.cueDemo.cueInterval = 1.0f;
+            if (flow.cueStrip != null) flow.cueStrip.scrollSpeed = 2.4f;
+            if (flow.cueDemo != null) flow.cueDemo.cueInterval = 0.5f;
             JustDanceLab.NeonDemo.EditorTools.GameFlowUiBuilder.BuildCoreStatusPanel(flow);
             EditorUtility.SetDirty(songVideoPlayer);
             EditorUtility.SetDirty(backendLauncher);

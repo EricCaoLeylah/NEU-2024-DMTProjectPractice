@@ -15,7 +15,7 @@ namespace JustDanceLab.NeonDemo
 
         [Header("演示时间轴")]
         [Min(3f)] public float loopDuration = 18f;
-        [Min(0.2f)] public float cueInterval = 1.0f;
+        [Min(0.2f)] public float cueInterval = 0.5f;
         public float firstCueAt = 0.4f;
         [Min(0f)] public float extraGeneratedLead = 7f;
         [Header("二维遮挡演示（可选，只在自动演示中按 H 切换）")]

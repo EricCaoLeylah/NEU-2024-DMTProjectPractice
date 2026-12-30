@@ -167,7 +167,7 @@
 ### 真实核心接入
 
 - `JustDanceGameFlow.useCoreGameplay=true` 时关闭 `CoachCueDemoAnimator` 和 `StarRatingDemoAnimator`，使用正式曲库与核心控制器。
-- `PoseFrame` 的毫秒时间戳转换为 `CoachCueChart` 的秒，按 `Cue Interval`（当前 1.0 秒）抽样给 `CoachCueStrip`，`Scroll Speed` 当前为 1.2；每帧使用共享 `VideoPlayer.time` 驱动提示条。
+- `PoseFrame` 的毫秒时间戳转换为 `CoachCueChart` 的秒，按 `Cue Interval`（当前 0.5 秒）抽样给 `CoachCueStrip`，`Scroll Speed` 当前为 2.4；每帧使用共享 `VideoPlayer.time` 驱动提示条。
 - 核心 `PoseJudgement.Similarity` 驱动顶部评语，核心累计分驱动左侧总分；结算将 `SongResult` 转为 UI 成绩单。
 - 正式模式只读核心 `LocalLeaderboard`，不写演示排行榜。`FullscreenVideoBackdrop` 负责画面显示，`SongVideoPlayer` 负责播放控制与时钟，两者共享同一个 `VideoPlayer`。
 - 核心健康异常会自动暂停，恢复有效输入后自动继续；`CoreStatusOverlay` 显示具体原因，启动或播放失败会返回大厅并显示错误。评分器按玩家与参考画面的宽高比补偿方向向量。
