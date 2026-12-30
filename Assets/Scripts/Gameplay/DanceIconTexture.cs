@@ -14,10 +14,10 @@ namespace Dance.Gameplay
         public static Texture2D CreatePlay()
         {
             return Create((x, y) =>
-                x >= 16 && x <= 35 &&
-                y >= 10 && y <= 37 &&
-                y >= 1.45f * (x - 16) + 10 &&
-                y <= -1.45f * (x - 16) + 37);
+                x >= 19 && x <= 33 &&
+                y >= 9 && y <= 38 &&
+                y >= 2.05f * (x - 19) + 9 &&
+                y <= -2.05f * (x - 19) + 38);
         }
 
         public static Texture2D CreateRotate()
