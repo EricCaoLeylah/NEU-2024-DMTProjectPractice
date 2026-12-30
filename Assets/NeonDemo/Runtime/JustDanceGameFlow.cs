@@ -812,9 +812,12 @@ namespace JustDanceLab.NeonDemo
                     float aspect = player != null && player.height > 0
                         ? player.width / (float)player.height
                         : 0.75f;
+                    double cueIntervalMs = cueDemo != null
+                        ? cueDemo.cueInterval * 1000.0
+                        : coreFlow.JudgementIntervalMs;
                     cueStrip.SetChart(ToCueChart(
                         coreController.CurrentReferenceFrames,
-                        coreFlow.JudgementIntervalMs,
+                        cueIntervalMs,
                         aspect));
                     cueStrip.SetTime(0f);
                 }
