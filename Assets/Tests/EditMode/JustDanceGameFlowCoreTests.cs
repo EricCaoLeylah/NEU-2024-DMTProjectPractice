@@ -152,6 +152,20 @@ namespace Dance.Tests
 
             Assert.That(flow.coreStatusRoot.activeSelf, Is.True);
             Assert.That(flow.coreStatusLabel.text, Is.EqualTo("姿态数据已停滞"));
+
+            typeof(JustDanceGameFlow)
+                .GetMethod(
+                    "OnCoreHealthChanged",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(flow, new object[] { PoseHealthStatus.Healthy, "姿态输入正常" });
+
+            Assert.That(flow.coreStatusRoot.activeSelf, Is.True);
+            float hideAfter = (float)typeof(JustDanceGameFlow)
+                .GetField(
+                    "coreStatusHideAfter",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .GetValue(flow);
+            Assert.That(hideAfter, Is.GreaterThanOrEqualTo(Time.unscaledTime + 0.9f));
         }
 
         private static PoseFrame CreateFrame(double captureTimeMs, float confidence)

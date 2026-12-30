@@ -168,6 +168,7 @@ namespace JustDanceLab.NeonDemo
         float resultStartedAt;
         float danceStartedAt;
         bool waitingForVideoStart;
+        float coreStatusHideAfter;
         int boardSongIndex;
         Color lastGradeColor = Color.white;
 
@@ -412,6 +413,11 @@ namespace JustDanceLab.NeonDemo
         {
             if (!initialised) return;
             float now = Time.unscaledTime;
+            if (coreStatusHideAfter > 0f && now >= coreStatusHideAfter)
+            {
+                coreStatusHideAfter = 0f;
+                SetActive(coreStatusRoot, false);
+            }
             HandleShortcuts();
 
             if (State == GameFlowState.Lobby)
@@ -616,16 +622,20 @@ namespace JustDanceLab.NeonDemo
         {
             if (status == PoseHealthStatus.Healthy ||
                 status == PoseHealthStatus.WaitingForFirstFrame)
-                SetActive(coreStatusRoot, false);
+            {
+                if (Time.unscaledTime >= coreStatusHideAfter)
+                    SetActive(coreStatusRoot, false);
+            }
             else
-                ShowCoreStatus(message);
+                ShowCoreStatus(message, autoHide: true);
         }
 
-        void ShowCoreStatus(string message)
+        void ShowCoreStatus(string message, bool autoHide = false)
         {
             if (coreStatusRoot != null) coreStatusRoot.transform.SetAsLastSibling();
             SetActive(coreStatusRoot, true);
             SetText(coreStatusLabel, message);
+            coreStatusHideAfter = autoHide ? Time.unscaledTime + 1.0f : 0f;
             bool canResume = coreFlow != null && coreFlow.State == GameState.Paused;
             SetText(coreStatusButtonLabel, canResume ? "继续" : "返回选歌");
         }

@@ -18,6 +18,7 @@ namespace Dance.Tests.PlayMode
     {
 #if UNITY_EDITOR
         [UnityTest]
+        [Explicit("Requires a focused Game view and a local dance_01.mp4 asset.")]
         public IEnumerator CoachDemo_CoreMode_PlaysPausesAndResumesRealVideo()
         {
             string videoPath = Path.Combine(
