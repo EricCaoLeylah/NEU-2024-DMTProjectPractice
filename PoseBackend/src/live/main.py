@@ -369,6 +369,8 @@ def main():
 
             print("摄像头打开成功")
 
+            print(f"摄像头后端：{camera.backend_name}")
+
             print("UDP发送端初始化成功")
 
             print("开始实时人体识别及数据传输")

@@ -14,6 +14,7 @@
 """
 
 import cv2
+import sys
 import time
 from dataclasses import dataclass
 
@@ -40,7 +41,7 @@ class CameraConfig:
     # 目标采集帧率
     fps: int = 30
 
-    # 摄像头驱动方式，默认自动选择
+    # 摄像头驱动方式，默认自动选择并在读取失败时回退
     backend: int = cv2.CAP_ANY
 
     # 单次读取允许的最大尝试次数
@@ -113,58 +114,99 @@ class Camera:
         # 初始化帧编号
         self._number = 0
 
+    @property
+    def backend_name(self):
+        if self._capture is None:
+            return ""
+
+        try:
+            return self._capture.getBackendName()
+        except cv2.error:
+            return "UNKNOWN"
+
     def open(self):
         """
-        打开摄像头并设置参数
+        打开摄像头、设置参数并验证能够读取实际画面
         """
 
-        # 如果摄像头已经打开，避免重复打开
         if self._capture is not None:
             return self
 
-        cfg = self.config
+        errors = []
 
-        try:
-            # 创建摄像头采集对象
-            self._capture = cv2.VideoCapture(
-                cfg.device,
-                cfg.backend
-            )
-
-            # 检查摄像头是否成功打开
-            if not self._capture.isOpened():
-                raise CameraError(
-                    f"无法打开摄像头 {cfg.device}，"
-                    "请检查设备编号、摄像头权限或占用情况"
+        for backend in self._candidate_backends():
+            try:
+                self._open_backend(backend)
+                return self
+            except (CameraError, cv2.error) as error:
+                errors.append(
+                    f"{self._backend_name(backend)}: {error}"
                 )
+                self.close()
+            except BaseException:
+                self.close()
+                raise
 
-            # 设置目标图像宽度
-            self._capture.set(
-                cv2.CAP_PROP_FRAME_WIDTH,
-                cfg.width
+        raise CameraError(
+            f"无法从摄像头 {self.config.device} 读取画面。"
+            + "；".join(errors)
+        )
+
+    def _candidate_backends(self):
+        if self.config.backend != cv2.CAP_ANY:
+            return (self.config.backend,)
+
+        if sys.platform == "win32":
+            return (
+                cv2.CAP_MSMF,
+                cv2.CAP_DSHOW,
+                cv2.CAP_ANY
             )
 
-            # 设置目标图像高度
-            self._capture.set(
-                cv2.CAP_PROP_FRAME_HEIGHT,
-                cfg.height
-            )
+        return (cv2.CAP_ANY,)
 
-            # 设置目标帧率
-            self._capture.set(
-                cv2.CAP_PROP_FPS,
-                cfg.fps
-            )
+    def _open_backend(self, backend):
+        cfg = self.config
+        self._capture = cv2.VideoCapture(
+            cfg.device,
+            backend
+        )
 
-            # 重置帧编号
-            self._number = 0
+        if not self._capture.isOpened():
+            raise CameraError("摄像头打开失败")
 
-            return self
+        self._capture.set(
+            cv2.CAP_PROP_FRAME_WIDTH,
+            cfg.width
+        )
+        self._capture.set(
+            cv2.CAP_PROP_FRAME_HEIGHT,
+            cfg.height
+        )
+        self._capture.set(
+            cv2.CAP_PROP_FPS,
+            cfg.fps
+        )
 
-        except BaseException:
-            # 初始化过程中发生异常时释放摄像头
-            self.close()
-            raise
+        for _ in range(cfg.read_attempts):
+            success, image = self._capture.read()
+
+            if success and image is not None and image.size > 0:
+                self._number = 0
+                return
+
+        raise CameraError(
+            f"连续读取摄像头失败{cfg.read_attempts}次"
+        )
+
+    @staticmethod
+    def _backend_name(backend):
+        names = {
+            cv2.CAP_ANY: "AUTO",
+            cv2.CAP_MSMF: "MSMF",
+            cv2.CAP_DSHOW: "DSHOW"
+        }
+        return names.get(backend, str(backend))
 
     def read(self) -> CameraFrame:
         """
@@ -204,7 +246,8 @@ class Camera:
         # 多次读取失败后抛出异常
         raise CameraError(
             f"连续读取摄像头失败"
-            f"{self.config.read_attempts}次"
+            f"{self.config.read_attempts}次，"
+            f"采集后端：{self.backend_name}"
         )
 
     def close(self):

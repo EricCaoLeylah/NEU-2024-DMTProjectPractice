@@ -11,7 +11,7 @@
 - `FakeDanceDemo` 自动开始 3 秒倒计时，随后等待首个假姿态帧，再进行 4 秒逐拍评分。左侧显示状态、分数、Combo、判定、结算和排行榜；结束后点击“再玩一次”验证状态重置。
 - 演示使用模拟歌曲时钟，不启动 Python 后端、不绑定 UDP 5055，也不读取 MP4。正式 UI 可读取 `CurrentFlow`、`LastResult`、`Leaderboard`，并订阅 `DemoStarted`、`Judged`、`DemoCompleted`。
 - TODO: B13 记录摄像头镜像、坐标原点、站位和实机校准方法。
-- TODO: B23 说明 UDP 5055、视觉后端启动和常见问题排查。
+- 视觉后端通过 UDP 5055 发送 12 关节数据。Windows 默认在打开摄像头时依次探测 MSMF、DirectShow 和自动后端，只有读到实际画面才继续；某个后端失败时会释放设备并尝试下一个。可用 `PoseBackend/tests/check_camera_fallback.py` 验证回退逻辑，用 `DanceVisionPose.exe --duration 5 --no-preview` 独立检查发布机摄像头。
 
 ### 歌曲目录与谱面加载
 
