@@ -357,7 +357,7 @@ namespace JustDanceLab.NeonDemo.EditorTools
             };
             strip.colorGain = 1.0f;
             strip.xAtCueTime = -1.55f;
-            strip.scrollSpeed = 1.2f;
+            strip.scrollSpeed = 3.072f;
             strip.columnY = -0.12f;
             strip.stripHalfWidth = OrthoSize * (RtWidth / (float)RtHeight); // 3.7
             strip.iconHalfWidth = 0.85f;
@@ -371,6 +371,7 @@ namespace JustDanceLab.NeonDemo.EditorTools
 
             CoachCueDemoAnimator animator = stripGo.AddComponent<CoachCueDemoAnimator>();
             animator.strip = strip;
+            animator.cueInterval = 10f / 12f;
             animator.allowDepthShowcaseKey = true;
             animator.depthShowcaseLoopDuration = 6.4f;
 

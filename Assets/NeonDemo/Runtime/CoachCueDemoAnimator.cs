@@ -15,7 +15,8 @@ namespace JustDanceLab.NeonDemo
 
         [Header("演示时间轴")]
         [Min(3f)] public float loopDuration = 18f;
-        [Min(0.2f)] public float cueInterval = 1.0f;
+        // 动作源为 12 帧/秒：每 10 帧取 1 帧，10 / 12 ≈ 0.833 秒一个小人（正式模式也用它作为谱面抽样间隔）。
+        [Min(0.2f)] public float cueInterval = 10f / 12f;
         public float firstCueAt = 0.4f;
         [Min(0f)] public float extraGeneratedLead = 7f;
         [Header("二维遮挡演示（可选，只在自动演示中按 H 切换）")]
@@ -177,7 +178,7 @@ namespace JustDanceLab.NeonDemo
             };
         }
 
-        // 演示姿态：每隔约 1.6 秒截取一张“关键帧”，手臂、抬膝和重心都处于不同位置。
+        // 演示姿态：按 12fps 动作源每 10 帧取 1 帧的显示节奏（约 0.833 秒）截取“关键帧”，手臂、抬膝和重心都处于不同位置。
         void BuildPose(float t)
         {
             // 左右手/左右脚用不同的节奏，关键帧之间才会出现“双臂上举、双臂放低、

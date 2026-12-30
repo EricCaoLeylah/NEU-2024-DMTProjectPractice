@@ -143,9 +143,9 @@
 - **顶部主评语**（`MISS / KEEP GOING / FAIR / GOOD / GREAT / EXCELLENT`）是**粗斜体**（`Bold | Italic`），字面用 TMP 四角顶点渐变：五星 `EXCELLENT` 从象牙白向暖金橙过渡，四星 `GREAT` 是更亮的金橙，低星从各自等级色提亮渐变到同色系深色。评语自己用独立材质 `RatingLabelGlowMat`（`TextMeshPro/Distance Field` + `GLOW_ON`），外发光颜色、强度、扩散范围随等级从克制变成明亮，五星还带很轻的流光呼吸；顶部小字 `MOVE RATING`、胶囊底板和下方强调线保持不变。要调整可看 `RatingIslandWidget` 的 `tierColors`、`ApplyLabelGradient` 和生成出来的 `RatingLabelGlowMat`；不需要装 DOTween。
 - **下划线 UI**：每个领舞小人的根节点下新增 `Underline` 子物体（LineRenderer，本地坐标从 `(-0.44,-0.96)` 到 `(0.44,-0.96)`、线宽 0.065、同一套 `CoachGlassStrokeMat`）。它的颜色由 `CoachCueIconView.SetColor` 与小人共用同一 `_NeonColor`（实测青/橙/黄完全一致）；**因为它是小人的子物体，所以移动、放大到 1.5 倍、消失/爆炸回收时都自动整体跟随**，不用单独维护一套动画时间。
 - **不再遮挡/裁边**：把领舞相机正交尺寸从 `1.3` 放大到 **`1.85`**（看到高度 3.7、`stripHalfWidth=3.7`、`CoachCueExplosionFx.pixelsPerWorldUnit≈70.27`），1.5 倍小人的头顶、脚底和放大后的下划线都有余量留在 520×260 视口里。放大时还给该小人额外向左让位 **`highlightShiftX=-0.56`** 世界单位，与右侧下一位拉开空隙；同时 `CoachCueStrip` 给放大的这个小人及下划线设 `sortingOrder=10`（普通小人 0），让它盖在邻座上方。实测放大时图标 AABB x=[-3.290,-0.938]、y=[-1.609,1.289]，相机视野 x=[-3.70,3.70]、y=[-1.85,1.85]；爆炸前一帧左边界仍有 0.21 世界单位余量，且与相邻小人的 AABB 不再相交。
-- **滑动小人放大/爆炸**：到达逻辑位置 `highlightAtX=-1.55` 前 `0.35` 世界单位从 1 倍平滑长高，到点正好 **1.5 倍**、保持完全不透明；继续滑 `explosionHold=0.24` 秒，到逻辑位置 `ExplosionAtX=-1.7564` 时本尊和下划线一起消失，只炸出 **16 片同色玻璃碎片**（径向飞散、旋转、受重力下坠并缩小淡出，约 0.7 秒收干净）。**没有冲击环、中心爆闪、星芒或火星**；对象池只有 32 个 `CueBurstShard`。碎片原点用 `VisualXAt(ExplosionAtX)`（也就是让位后的真实大图中心），不会从旁边炸开。注意 `previousX`/爆炸判定仍使用未偏移的逻辑 X，额外左移只影响视觉位置。
+- **滑动小人放大/爆炸**：到达逻辑位置 `highlightAtX=-1.55` 前 `0.35` 世界单位从 1 倍平滑长高，到点正好 **1.5 倍**、保持完全不透明；继续滑 `explosionHold=0.24` 秒，到逻辑位置 `ExplosionAtX=-2.28728` 时本尊和下划线一起消失，只炸出 **16 片同色玻璃碎片**（径向飞散、旋转、受重力下坠并缩小淡出，约 0.7 秒收干净）。**没有冲击环、中心爆闪、星芒或火星**；对象池只有 32 个 `CueBurstShard`。碎片原点用 `VisualXAt(ExplosionAtX)`（也就是让位后的真实大图中心），不会从旁边炸开。注意 `previousX`/爆炸判定仍使用未偏移的逻辑 X，额外左移只影响视觉位置。
 - **结算特效（2026-12-27，按星级分档）**：一轮到 10 秒时，`StarRatingDemoAnimator.FinishRound` 在最终总分/5 星确定后调用 `starWidget.PlaySettlementEffect()` 和 `ratingIsland.PlaySettlementPulse()`。每颗星的档位按上表调用；**五星普通档**约 **2.0 秒**、四波共 102 颗星屑，包含放射星芒 `SettlementRays`、240×800 临时光晕、五颗 `SettlementRing_*` 柔环和两段扫光。真正的 100 分还会自动叠加约 **2.8 秒**的满分效果：金色光晕与更快的旋转星芒、顶端四角星芒、五颗星呼吸波，并在普通四波之外额外补三轮金色星雨。所有档位结束后只保留最终分数显示，**不会一直闪**。结算停留仍是 4 秒。
-- 在 Inspector 选中 `CoachCueStrip` 可调：`highlightAtX`（逻辑上在哪里到 1.5 倍）、`highlightRampDistance`（提前多长距离开始放大）、`highlightShiftX`（放大时额外左移多少，默认 -0.56，0 = 不让位）、`highlightScale`（默认 1.5）、`explosionHold`（放大后停多久再爆）、`explosionShardCount`（碎片数量，默认 16，范围 6～24）。`scrollSpeed` 越大滑得越快；`cueInterval` 越大表越稀。领舞相机 `CoachCueCamera` 的 `Orthographic Size` 现在是 1.85，**不要再改回 1.3**，否则 1.5 倍小人会再次被裁上下边缘。
+- 在 Inspector 选中 `CoachCueStrip` 可调：`highlightAtX`（逻辑上在哪里到 1.5 倍）、`highlightRampDistance`（提前多长距离开始放大）、`highlightShiftX`（放大时额外左移多少，默认 -0.56，0 = 不让位）、`highlightScale`（默认 1.5）、`explosionHold`（放大后停多久再爆）、`explosionShardCount`（碎片数量，默认 16，范围 6～24）。`scrollSpeed` 越大滑得越快，也会让间距同步变宽（当前 3.072）；`cueInterval` 越大表越稀、到点节奏越慢。当前动作源为 12 帧/秒，`cueInterval=10/12≈0.833` 秒，即每 10 帧取 1 帧显示，间距 = 3.072 × 0.833 ≈ 2.56（与 1.6 秒/1.6 速度时一致）。领舞相机 `CoachCueCamera` 的 `Orthographic Size` 现在是 1.85，**不要再改回 1.3**，否则 1.5 倍小人会再次被裁上下边缘。
 - `explosionFx` 挂在 `Canvas → CueViewport → CueExplosionLayer` 上，搭建菜单会自动绑定；`StarRatingRail` 上可调 `settlementDuration=2.0`（五星档最大值，低星自动缩短）、`fullScoreDuration=2.8`；`CoachCueStrip` 上可调 `alternateFullScoreRound=true`、`fullScoreRoundMaxRotation=4`、`allowTierPreview=true`。重新生成场景会按上面的默认数值重写。
 
 ## 全屏视频背景（新增）
@@ -167,7 +167,7 @@
 ### 真实核心接入
 
 - `JustDanceGameFlow.useCoreGameplay=true` 时关闭 `CoachCueDemoAnimator` 和 `StarRatingDemoAnimator`，使用正式曲库与核心控制器。
-- `PoseFrame` 的毫秒时间戳转换为 `CoachCueChart` 的秒，按 `Cue Interval`（当前 1.0 秒）抽样给 `CoachCueStrip`，`Scroll Speed` 当前为 1.2；每帧使用共享 `VideoPlayer.time` 驱动提示条。
+- `PoseFrame` 的毫秒时间戳转换为 `CoachCueChart` 的秒，按 `Cue Interval`（当前 10/12≈0.833 秒，即 12fps 动作源每 10 帧取 1 帧）抽样给 `CoachCueStrip`，`Scroll Speed` 当前为 3.072（间距约 2.56 世界单位）；每帧使用共享 `VideoPlayer.time` 驱动提示条。
 - 核心 `PoseJudgement.Similarity` 驱动顶部评语，核心累计分驱动左侧总分；结算将 `SongResult` 转为 UI 成绩单。
 - 正式模式只读核心 `LocalLeaderboard`，不写演示排行榜。`FullscreenVideoBackdrop` 负责画面显示，`SongVideoPlayer` 负责播放控制与时钟，两者共享同一个 `VideoPlayer`。
 - 核心健康异常会自动暂停，恢复有效输入后自动继续；`CoreStatusOverlay` 显示具体原因，启动或播放失败会返回大厅并显示错误。评分器按玩家与参考画面的宽高比补偿方向向量。
@@ -241,7 +241,7 @@ CoachCueChart
 
 `CoachCueIconView` 会自动将每帧姿态以髋部中点为原点、以肩到髋长度定比例、把躯干竖直摆正，所以曲线或透视造成的选手位置/大小变化不会让图标忽大忽小。每个图标保留手臂、抬膝等二维姿势差异。若关键点带有 `depth`，相差超过 `depthTolerance=0.08` 的肢体将按前后顺序画在躯干填充后面或前面；不提供 `depth` 时与旧版显示一致。
 
-提示条宽度、速度、疏密、消失位置在 Inspector 选中 `CoachCueStrip` 可调：`scrollSpeed` 越小滑得越慢；离线表越稀（`cueInterval` 越大，或只保留动作峰值）越不拥挤；放大点、爆炸延迟、碎片数量见上一节。
+提示条宽度、速度、疏密、消失位置在 Inspector 选中 `CoachCueStrip` 可调：`scrollSpeed` 越大滑得越快（当前 3.072），但间距也会同步变宽；`cueInterval` 越大表越稀、到点节奏越慢（当前 10/12≈0.833 秒，对应 12fps 动作源每 10 帧取 1 帧显示）；放大点、爆炸延迟、碎片数量见上一节。
 
 ## 文件说明（新版）
 

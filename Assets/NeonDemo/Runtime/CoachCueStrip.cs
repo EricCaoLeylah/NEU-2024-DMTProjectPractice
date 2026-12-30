@@ -25,7 +25,7 @@ namespace JustDanceLab.NeonDemo
         [Tooltip("当前时间到达某关键帧时，该图标所在的 X 世界坐标。")]
         public float xAtCueTime = -1.55f;
         [Tooltip("每秒向左移动多少世界单位（100 单位 = 画布 100 像素）。")]
-        public float scrollSpeed = 0.86f;
+        public float scrollSpeed = 3.072f;
         [Tooltip("小人脚底的 Y 偏移，决定整排在画幅中的上下位置。")]
         public float columnY = -0.12f;
         [Tooltip("提示条相机横向一半可见宽度。")]
